@@ -48,5 +48,10 @@
       "esbuild",
       "lightningcss"
     ]
+  },
+  "intent": {
+    "skills": [
+      "*"
+    ]
   }
 }
