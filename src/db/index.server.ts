@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { serverEnv } from "#/config/env.server";
+import * as schema from "#/db/schemas";
 
 const globalForDb = globalThis as unknown as {
 	pgPool?: Pool;
@@ -21,8 +22,7 @@ if (serverEnv.NODE_ENV !== "production") {
 /**
  * Instance Drizzle ORM (server-only) menggunakan driver standar node-postgres (pg).
  * Kompatibel dengan Neon maupun PostgreSQL lainnya hanya dengan mengganti DATABASE_URL.
- * Tambahkan { schema } setelah skema tabel dibuat di src/db/schemas.
  */
-export const db = drizzle({ client: pool });
+export const db = drizzle({ client: pool, schema });
 
 export type Database = typeof db;
