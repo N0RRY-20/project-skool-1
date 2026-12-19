@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loggingMiddleware } from "#/middlewares";
+import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
 import type {
 	AcademicTerm,
 	AcademicTermWithStats,
@@ -30,7 +30,7 @@ const ACADEMIC_TERMS_DELETE_ERROR =
 	"Terjadi kesalahan saat menghapus data tahun ajaran. Silakan coba lagi.";
 
 export const listAcademicTermsFn = createServerFn({ method: "GET" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.handler(async (): Promise<AcademicTermWithStats[]> => {
 		try {
 			return await listAcademicTermsWithStats();
@@ -44,7 +44,7 @@ export const listAcademicTermsFn = createServerFn({ method: "GET" })
 	});
 
 export const getActiveAcademicTermFn = createServerFn({ method: "GET" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.handler(async (): Promise<ActiveAcademicTermSummary> => {
 		try {
 			return await getActiveAcademicTermSummary();
@@ -58,7 +58,7 @@ export const getActiveAcademicTermFn = createServerFn({ method: "GET" })
 	});
 
 export const createAcademicTermFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(academicTermFormSchema)
 	.handler(async ({ data }): Promise<ActionResult<AcademicTerm>> => {
 		try {
@@ -78,7 +78,7 @@ export const createAcademicTermFn = createServerFn({ method: "POST" })
 	});
 
 export const updateAcademicTermFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(academicTermUpdateSchema)
 	.handler(async ({ data }): Promise<ActionResult<AcademicTerm>> => {
 		try {
@@ -104,7 +104,7 @@ export const updateAcademicTermFn = createServerFn({ method: "POST" })
 	});
 
 export const activateAcademicTermFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(academicTermIdSchema)
 	.handler(async ({ data }): Promise<ActionResult<AcademicTerm>> => {
 		try {
@@ -126,7 +126,7 @@ export const activateAcademicTermFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteAcademicTermFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(academicTermIdSchema)
 	.handler(async ({ data }): Promise<ActionResult<{ id: number }>> => {
 		try {

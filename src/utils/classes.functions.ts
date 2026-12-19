@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loggingMiddleware } from "#/middlewares";
+import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
 import type {
 	ActionResult,
 	ClassDetailData,
@@ -44,7 +44,7 @@ const CLASSES_DELETE_ERROR =
 	"Terjadi kesalahan saat menghapus data kelas. Silakan coba lagi.";
 
 export const getClassesOverviewFn = createServerFn({ method: "GET" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.handler(async (): Promise<ClassesOverviewData> => {
 		try {
 			return await getClassesOverviewData();
@@ -58,7 +58,7 @@ export const getClassesOverviewFn = createServerFn({ method: "GET" })
 	});
 
 export const getClassDetailFn = createServerFn({ method: "GET" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classIdSchema)
 	.handler(async ({ data }): Promise<ClassDetailData | null> => {
 		try {
@@ -69,7 +69,7 @@ export const getClassDetailFn = createServerFn({ method: "GET" })
 	});
 
 export const countClassesSummaryFn = createServerFn({ method: "GET" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.handler(
 		async (): Promise<{
 			totalClasses: number;
@@ -88,7 +88,7 @@ export const countClassesSummaryFn = createServerFn({ method: "GET" })
 	);
 
 export const createClassFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classFormSchema)
 	.handler(async ({ data }): Promise<ActionResult<ClassRoom>> => {
 		try {
@@ -104,7 +104,7 @@ export const createClassFn = createServerFn({ method: "POST" })
 	});
 
 export const updateClassFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classUpdateSchema)
 	.handler(async ({ data }): Promise<ActionResult<ClassRoom>> => {
 		try {
@@ -126,7 +126,7 @@ export const updateClassFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteClassFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classIdSchema)
 	.handler(async ({ data }): Promise<ActionResult<{ id: number }>> => {
 		try {
@@ -155,7 +155,7 @@ export const deleteClassFn = createServerFn({ method: "POST" })
 	});
 
 export const createClassSubjectFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classSubjectFormSchema)
 	.handler(async ({ data }): Promise<ActionResult<ClassSubject>> => {
 		try {
@@ -175,7 +175,7 @@ export const createClassSubjectFn = createServerFn({ method: "POST" })
 	});
 
 export const updateClassSubjectFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classSubjectUpdateSchema)
 	.handler(async ({ data }): Promise<ActionResult<ClassSubject>> => {
 		try {
@@ -201,7 +201,7 @@ export const updateClassSubjectFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteClassSubjectFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classSubjectIdSchema)
 	.handler(async ({ data }): Promise<ActionResult<{ id: number }>> => {
 		try {
@@ -234,7 +234,7 @@ export const deleteClassSubjectFn = createServerFn({ method: "POST" })
 	});
 
 export const enrollStudentsToClassFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classEnrollmentBatchSchema)
 	.handler(async ({ data }): Promise<ActionResult<{ count: number }>> => {
 		try {
@@ -261,7 +261,7 @@ export const enrollStudentsToClassFn = createServerFn({ method: "POST" })
 	});
 
 export const updateClassEnrollmentFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classEnrollmentUpdateSchema)
 	.handler(async ({ data }): Promise<ActionResult<ClassEnrollment>> => {
 		try {
@@ -287,7 +287,7 @@ export const updateClassEnrollmentFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteClassEnrollmentFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(classEnrollmentIdSchema)
 	.handler(async ({ data }): Promise<ActionResult<{ id: number }>> => {
 		try {

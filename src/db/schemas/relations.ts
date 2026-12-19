@@ -5,6 +5,7 @@ import { assessmentQuestions } from "./assessment-questions";
 import { assessments } from "./assessments";
 import { attendanceRecords } from "./attendance-records";
 import { auditLogs } from "./audit-logs";
+import { account, session, user } from "./auth";
 import { behaviorLogs } from "./behavior-logs";
 import { classEnrollments } from "./class-enrollments";
 import { classSubjects } from "./class-subjects";
@@ -17,6 +18,25 @@ import { subjects } from "./subjects";
 import { teachingSessions } from "./teaching-sessions";
 import { termGrades } from "./term-grades";
 import { voiceInteractions } from "./voice-interactions";
+
+export const userRelations = relations(user, ({ many }) => ({
+	sessions: many(session),
+	accounts: many(account),
+}));
+
+export const sessionRelations = relations(session, ({ one }) => ({
+	user: one(user, {
+		fields: [session.userId],
+		references: [user.id],
+	}),
+}));
+
+export const accountRelations = relations(account, ({ one }) => ({
+	user: one(user, {
+		fields: [account.userId],
+		references: [user.id],
+	}),
+}));
 
 export const academicTermsRelations = relations(academicTerms, ({ many }) => ({
 	classes: many(classes),

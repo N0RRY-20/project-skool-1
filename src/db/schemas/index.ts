@@ -4,6 +4,7 @@ export * from "./assessment-questions";
 export * from "./assessments";
 export * from "./attendance-records";
 export * from "./audit-logs";
+export * from "./auth";
 export * from "./behavior-logs";
 export * from "./class-enrollments";
 export * from "./class-subjects";

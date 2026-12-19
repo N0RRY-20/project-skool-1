@@ -10,22 +10,34 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as UserRouteRouteImport } from './routes/_user/route'
+import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as UserClassesIndexRouteImport } from './routes/_user/classes/index'
 import { Route as UserClassesClassIdRouteImport } from './routes/_user/classes/$classId'
 import { Route as UserDashboardIndexRouteImport } from './routes/_user/dashboard/index'
 import { Route as UserStudentsIndexRouteImport } from './routes/_user/students/index'
 import { Route as UserSubjectsIndexRouteImport } from './routes/_user/subjects/index'
 import { Route as UserTermsIndexRouteImport } from './routes/_user/terms/index'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthRouteRoute = AuthRouteRouteImport.update({
+  id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UserRouteRoute = UserRouteRouteImport.update({
   id: '/_user',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthLoginRoute = AuthLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
 const UserClassesIndexRoute = UserClassesIndexRouteImport.update({
   id: '/classes/',
@@ -57,10 +69,17 @@ const UserTermsIndexRoute = UserTermsIndexRouteImport.update({
   path: '/terms/',
   getParentRoute: () => UserRouteRoute,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof AuthLoginRoute
   '/classes/$classId': typeof UserClassesClassIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/classes/': typeof UserClassesIndexRoute
   '/dashboard/': typeof UserDashboardIndexRoute
   '/students/': typeof UserStudentsIndexRoute
@@ -69,7 +88,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof AuthLoginRoute
   '/classes/$classId': typeof UserClassesClassIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/classes': typeof UserClassesIndexRoute
   '/dashboard': typeof UserDashboardIndexRoute
   '/students': typeof UserStudentsIndexRoute
@@ -79,8 +100,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_auth': typeof AuthRouteRouteWithChildren
   '/_user': typeof UserRouteRouteWithChildren
+  '/_auth/login': typeof AuthLoginRoute
   '/_user/classes/$classId': typeof UserClassesClassIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/_user/classes/': typeof UserClassesIndexRoute
   '/_user/dashboard/': typeof UserDashboardIndexRoute
   '/_user/students/': typeof UserStudentsIndexRoute
@@ -91,7 +115,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login'
     | '/classes/$classId'
+    | '/api/auth/$'
     | '/classes/'
     | '/dashboard/'
     | '/students/'
@@ -100,7 +126,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
     | '/classes/$classId'
+    | '/api/auth/$'
     | '/classes'
     | '/dashboard'
     | '/students'
@@ -109,8 +137,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/_auth'
     | '/_user'
+    | '/_auth/login'
     | '/_user/classes/$classId'
+    | '/api/auth/$'
     | '/_user/classes/'
     | '/_user/dashboard/'
     | '/_user/students/'
@@ -120,7 +151,9 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthRouteRoute: typeof AuthRouteRouteWithChildren
   UserRouteRoute: typeof UserRouteRouteWithChildren
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -132,12 +165,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_auth': {
+      id: '/_auth'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_user': {
       id: '/_user'
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof UserRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_auth/login': {
+      id: '/_auth/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof AuthLoginRouteImport
+      parentRoute: typeof AuthRouteRoute
     }
     '/_user/classes/': {
       id: '/_user/classes/'
@@ -181,8 +228,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserTermsIndexRouteImport
       parentRoute: typeof UserRouteRoute
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
+
+interface AuthRouteRouteChildren {
+  AuthLoginRoute: typeof AuthLoginRoute
+}
+
+const AuthRouteRouteChildren: AuthRouteRouteChildren = {
+  AuthLoginRoute: AuthLoginRoute,
+}
+
+const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
+  AuthRouteRouteChildren,
+)
 
 interface UserRouteRouteChildren {
   UserClassesClassIdRoute: typeof UserClassesClassIdRoute
@@ -208,7 +274,9 @@ const UserRouteRouteWithChildren = UserRouteRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthRouteRoute: AuthRouteRouteWithChildren,
   UserRouteRoute: UserRouteRouteWithChildren,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

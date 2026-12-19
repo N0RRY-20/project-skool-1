@@ -1,4 +1,11 @@
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Link,
+	Outlet,
+	redirect,
+	useNavigate,
+	useRouter,
+} from "@tanstack/react-router";
 import {
 	ArrowLeft,
 	BookOpen,
@@ -6,19 +13,47 @@ import {
 	CheckCircle2,
 	GraduationCap,
 	LayoutDashboard,
+	LogOut,
 	Mic,
-	UserRound,
+	ShieldCheck,
 	Users,
 } from "lucide-react";
+import { useState } from "react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
+import { signOut } from "#/lib/auth-client";
+import { isAdminRole } from "#/lib/auth-role";
 import { getActiveAcademicTermFn } from "#/utils/academic-terms.functions";
+import { getSessionFn } from "#/utils/auth.functions";
 
 export const Route = createFileRoute("/_user")({
+	beforeLoad: async ({ location }) => {
+		const session = await getSessionFn();
+
+		if (!session?.user) {
+			throw redirect({
+				to: "/login",
+				search: {
+					redirect: location.pathname,
+				},
+			});
+		}
+
+		if (!isAdminRole(session.user.role)) {
+			throw redirect({
+				to: "/login",
+				search: {
+					reason: "admin-only",
+				},
+			});
+		}
+
+		return { session };
+	},
 	loader: () => getActiveAcademicTermFn(),
 	head: () => ({
 		meta: [
 			{
-				title: "Area Guru — Asisten Guru",
+				title: "Area Admin — Asisten Guru",
 			},
 		],
 	}),
@@ -60,6 +95,21 @@ const NAV_ITEMS = [
 
 function UserLayout() {
 	const { activeTerm } = Route.useLoaderData();
+	const { session } = Route.useRouteContext();
+	const router = useRouter();
+	const navigate = useNavigate();
+	const [isSigningOut, setIsSigningOut] = useState(false);
+
+	async function handleSignOut() {
+		setIsSigningOut(true);
+		try {
+			await signOut();
+			await router.invalidate();
+			await navigate({ to: "/login" });
+		} finally {
+			setIsSigningOut(false);
+		}
+	}
 
 	return (
 		<div className="min-h-screen flex flex-col">
@@ -80,7 +130,7 @@ function UserLayout() {
 							</span>
 							<div className="leading-tight">
 								<p className="text-sm font-bold text-[var(--sea-ink)]">
-									Area Kerja Guru
+									Area Admin
 								</p>
 								<p className="text-[11px] text-[var(--sea-ink-soft)]">
 									Fondasi Akademik Sekolah
@@ -112,21 +162,34 @@ function UserLayout() {
 						</Link>
 
 						<div className="flex items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--sea-ink)]">
-							<UserRound className="h-3.5 w-3.5 text-[var(--palm)]" />
-							<span>Akun Guru</span>
+							<ShieldCheck className="h-3.5 w-3.5 text-[var(--palm)]" />
+							<span className="max-w-36 truncate">{session.user.name}</span>
+							<span className="rounded-full bg-[var(--palm)]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--palm)]">
+								Admin
+							</span>
 						</div>
+
+						<button
+							type="button"
+							onClick={handleSignOut}
+							disabled={isSigningOut}
+							className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--chip-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--sea-ink)] hover:bg-[var(--link-bg-hover)] disabled:opacity-60 cursor-pointer"
+						>
+							<LogOut className="h-3.5 w-3.5 text-[var(--lagoon-deep)]" />
+							<span>{isSigningOut ? "Keluar..." : "Keluar"}</span>
+						</button>
 					</div>
 				</div>
 			</header>
 
 			<div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
 				<aside
-					aria-label="Navigasi Area Guru"
+					aria-label="Navigasi Area Admin"
 					className="w-full shrink-0 lg:w-64"
 				>
 					<div className="island-shell rounded-2xl p-4 space-y-4">
 						<div className="px-2">
-							<p className="island-kicker">Navigasi</p>
+							<p className="island-kicker">Navigasi Admin</p>
 						</div>
 
 						<nav className="flex flex-row gap-2 overflow-x-auto lg:flex-col">

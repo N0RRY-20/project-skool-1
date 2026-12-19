@@ -2,11 +2,16 @@ import "dotenv/config";
 import { sql } from "drizzle-orm";
 import { requireDatabaseUrl } from "#/config/env.server";
 import { db } from "#/db/index.server";
+import { seedAdminUser } from "#/db/seeds/admin-user.seed";
 
 async function main() {
 	requireDatabaseUrl();
 	await db.execute(sql`select 1`);
-	console.log("Database connection OK! Tambahkan seed setelah schema dibuat.");
+
+	const adminResult = await seedAdminUser();
+	console.log(
+		`Seed admin user ${adminResult.status}: ${adminResult.email} (role=${adminResult.role})`,
+	);
 }
 
 main()

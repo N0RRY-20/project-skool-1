@@ -1,5 +1,6 @@
 import type {
 	academicTerms,
+	account,
 	aiJobs,
 	assessmentQuestions,
 	assessments,
@@ -11,13 +12,19 @@ import type {
 	classSubjects,
 	lessonTopics,
 	questionBank,
+	session,
 	studentSubmissions,
 	students,
 	subjects,
 	teachingSessions,
 	termGrades,
+	user,
 	voiceInteractions,
 } from "../db/schemas";
+
+export type AuthUserRecord = typeof user.$inferSelect;
+export type AuthSessionRecord = typeof session.$inferSelect;
+export type AuthAccountRecord = typeof account.$inferSelect;
 
 export type AcademicTerm = typeof academicTerms.$inferSelect;
 export type NewAcademicTerm = typeof academicTerms.$inferInsert;
