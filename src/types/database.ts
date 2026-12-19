@@ -8,6 +8,7 @@ import type {
 	behaviorLogs,
 	classEnrollments,
 	classes,
+	classSubjects,
 	lessonTopics,
 	questionBank,
 	studentSubmissions,
@@ -21,14 +22,88 @@ import type {
 export type AcademicTerm = typeof academicTerms.$inferSelect;
 export type NewAcademicTerm = typeof academicTerms.$inferInsert;
 
+export interface AcademicTermWithStats extends AcademicTerm {
+	classCount: number;
+}
+
+export interface ActiveAcademicTermSummary {
+	activeTerm: AcademicTerm | null;
+	totalTerms: number;
+}
+
 export type Subject = typeof subjects.$inferSelect;
 export type NewSubject = typeof subjects.$inferInsert;
+
+export interface SubjectWithStats extends Subject {
+	classCount: number;
+	lessonTopicCount: number;
+	questionCount: number;
+}
 
 export type ClassRoom = typeof classes.$inferSelect;
 export type NewClassRoom = typeof classes.$inferInsert;
 
+export type ClassSubject = typeof classSubjects.$inferSelect;
+export type NewClassSubject = typeof classSubjects.$inferInsert;
+
+export interface ClassAssignedSubjectSummary {
+	id: number;
+	subjectId: number;
+	subjectName: string;
+}
+
+export interface ClassRoomWithDetails extends ClassRoom {
+	termName: string;
+	termKkmDefault: number;
+	termIsActive: boolean;
+	subjectCount: number;
+	assignedSubjects: ClassAssignedSubjectSummary[];
+	enrollmentCount: number;
+	sessionCount: number;
+}
+
+export interface ClassesOverviewData {
+	classes: ClassRoomWithDetails[];
+	terms: AcademicTerm[];
+	activeTerm: AcademicTerm | null;
+}
+
+export interface ClassSubjectWithDetails extends ClassSubject {
+	subjectName: string;
+	assessmentCount: number;
+	termGradeCount: number;
+	sessionCount: number;
+}
+
+export interface ClassEnrollmentWithStudent extends ClassEnrollment {
+	studentName: string;
+	studentGender: Student["gender"];
+	studentIsMaLoncatan: boolean;
+	activityCount: number;
+}
+
+export interface ClassDetailData {
+	classRoom: ClassRoomWithDetails;
+	assignedSubjects: ClassSubjectWithDetails[];
+	availableSubjects: Subject[];
+	enrolledStudents: ClassEnrollmentWithStudent[];
+	availableStudents: Student[];
+}
+
 export type Student = typeof students.$inferSelect;
 export type NewStudent = typeof students.$inferInsert;
+
+export interface StudentWithStats extends Student {
+	enrollmentCount: number;
+	recordCount: number;
+}
+
+export interface StudentsSummaryStats {
+	totalStudents: number;
+	maleStudents: number;
+	femaleStudents: number;
+	maLoncatanStudents: number;
+}
 
 export type ClassEnrollment = typeof classEnrollments.$inferSelect;
 export type NewClassEnrollment = typeof classEnrollments.$inferInsert;

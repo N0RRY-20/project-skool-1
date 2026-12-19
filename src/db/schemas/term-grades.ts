@@ -10,7 +10,7 @@ import {
 	timestamp,
 	unique,
 } from "drizzle-orm/pg-core";
-import { classes } from "./classes";
+import { classSubjects } from "./class-subjects";
 import { idColumn, timestamps } from "./common";
 import { students } from "./students";
 
@@ -18,8 +18,8 @@ export const termGrades = pgTable(
 	"term_grades",
 	{
 		id: idColumn(),
-		classId: bigint("class_id", { mode: "number" })
-			.references(() => classes.id, { onDelete: "cascade" })
+		classSubjectId: bigint("class_subject_id", { mode: "number" })
+			.references(() => classSubjects.id, { onDelete: "cascade" })
 			.notNull(),
 		studentId: bigint("student_id", { mode: "number" })
 			.references(() => students.id, { onDelete: "cascade" })
@@ -54,13 +54,13 @@ export const termGrades = pgTable(
 		...timestamps,
 	},
 	(table) => [
-		unique("term_grades_class_student_unique").on(
-			table.classId,
+		unique("term_grades_class_subject_student_unique").on(
+			table.classSubjectId,
 			table.studentId,
 		),
 		index("term_grades_student_id_idx").on(table.studentId),
 		index("term_grades_below_kkm_idx")
-			.on(table.classId)
+			.on(table.classSubjectId)
 			.where(sql`${table.isBelowKkm} = true`),
 		check(
 			"term_grades_scores_range",

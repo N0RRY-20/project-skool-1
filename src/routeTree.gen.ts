@@ -10,33 +10,117 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as UserRouteRouteImport } from './routes/_user/route'
+import { Route as UserClassesIndexRouteImport } from './routes/_user/classes/index'
+import { Route as UserClassesClassIdRouteImport } from './routes/_user/classes/$classId'
+import { Route as UserDashboardIndexRouteImport } from './routes/_user/dashboard/index'
+import { Route as UserStudentsIndexRouteImport } from './routes/_user/students/index'
+import { Route as UserSubjectsIndexRouteImport } from './routes/_user/subjects/index'
+import { Route as UserTermsIndexRouteImport } from './routes/_user/terms/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UserRouteRoute = UserRouteRouteImport.update({
+  id: '/_user',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UserClassesIndexRoute = UserClassesIndexRouteImport.update({
+  id: '/classes/',
+  path: '/classes/',
+  getParentRoute: () => UserRouteRoute,
+} as any)
+const UserClassesClassIdRoute = UserClassesClassIdRouteImport.update({
+  id: '/classes/$classId',
+  path: '/classes/$classId',
+  getParentRoute: () => UserRouteRoute,
+} as any)
+const UserDashboardIndexRoute = UserDashboardIndexRouteImport.update({
+  id: '/dashboard/',
+  path: '/dashboard/',
+  getParentRoute: () => UserRouteRoute,
+} as any)
+const UserStudentsIndexRoute = UserStudentsIndexRouteImport.update({
+  id: '/students/',
+  path: '/students/',
+  getParentRoute: () => UserRouteRoute,
+} as any)
+const UserSubjectsIndexRoute = UserSubjectsIndexRouteImport.update({
+  id: '/subjects/',
+  path: '/subjects/',
+  getParentRoute: () => UserRouteRoute,
+} as any)
+const UserTermsIndexRoute = UserTermsIndexRouteImport.update({
+  id: '/terms/',
+  path: '/terms/',
+  getParentRoute: () => UserRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/classes/$classId': typeof UserClassesClassIdRoute
+  '/classes/': typeof UserClassesIndexRoute
+  '/dashboard/': typeof UserDashboardIndexRoute
+  '/students/': typeof UserStudentsIndexRoute
+  '/subjects/': typeof UserSubjectsIndexRoute
+  '/terms/': typeof UserTermsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/classes/$classId': typeof UserClassesClassIdRoute
+  '/classes': typeof UserClassesIndexRoute
+  '/dashboard': typeof UserDashboardIndexRoute
+  '/students': typeof UserStudentsIndexRoute
+  '/subjects': typeof UserSubjectsIndexRoute
+  '/terms': typeof UserTermsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_user': typeof UserRouteRouteWithChildren
+  '/_user/classes/$classId': typeof UserClassesClassIdRoute
+  '/_user/classes/': typeof UserClassesIndexRoute
+  '/_user/dashboard/': typeof UserDashboardIndexRoute
+  '/_user/students/': typeof UserStudentsIndexRoute
+  '/_user/subjects/': typeof UserSubjectsIndexRoute
+  '/_user/terms/': typeof UserTermsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/classes/$classId'
+    | '/classes/'
+    | '/dashboard/'
+    | '/students/'
+    | '/subjects/'
+    | '/terms/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/classes/$classId'
+    | '/classes'
+    | '/dashboard'
+    | '/students'
+    | '/subjects'
+    | '/terms'
+  id:
+    | '__root__'
+    | '/'
+    | '/_user'
+    | '/_user/classes/$classId'
+    | '/_user/classes/'
+    | '/_user/dashboard/'
+    | '/_user/students/'
+    | '/_user/subjects/'
+    | '/_user/terms/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  UserRouteRoute: typeof UserRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +132,83 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_user': {
+      id: '/_user'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof UserRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_user/classes/': {
+      id: '/_user/classes/'
+      path: '/classes'
+      fullPath: '/classes/'
+      preLoaderRoute: typeof UserClassesIndexRouteImport
+      parentRoute: typeof UserRouteRoute
+    }
+    '/_user/classes/$classId': {
+      id: '/_user/classes/$classId'
+      path: '/classes/$classId'
+      fullPath: '/classes/$classId'
+      preLoaderRoute: typeof UserClassesClassIdRouteImport
+      parentRoute: typeof UserRouteRoute
+    }
+    '/_user/dashboard/': {
+      id: '/_user/dashboard/'
+      path: '/dashboard'
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof UserDashboardIndexRouteImport
+      parentRoute: typeof UserRouteRoute
+    }
+    '/_user/students/': {
+      id: '/_user/students/'
+      path: '/students'
+      fullPath: '/students/'
+      preLoaderRoute: typeof UserStudentsIndexRouteImport
+      parentRoute: typeof UserRouteRoute
+    }
+    '/_user/subjects/': {
+      id: '/_user/subjects/'
+      path: '/subjects'
+      fullPath: '/subjects/'
+      preLoaderRoute: typeof UserSubjectsIndexRouteImport
+      parentRoute: typeof UserRouteRoute
+    }
+    '/_user/terms/': {
+      id: '/_user/terms/'
+      path: '/terms'
+      fullPath: '/terms/'
+      preLoaderRoute: typeof UserTermsIndexRouteImport
+      parentRoute: typeof UserRouteRoute
+    }
   }
 }
 
+interface UserRouteRouteChildren {
+  UserClassesClassIdRoute: typeof UserClassesClassIdRoute
+  UserClassesIndexRoute: typeof UserClassesIndexRoute
+  UserDashboardIndexRoute: typeof UserDashboardIndexRoute
+  UserStudentsIndexRoute: typeof UserStudentsIndexRoute
+  UserSubjectsIndexRoute: typeof UserSubjectsIndexRoute
+  UserTermsIndexRoute: typeof UserTermsIndexRoute
+}
+
+const UserRouteRouteChildren: UserRouteRouteChildren = {
+  UserClassesClassIdRoute: UserClassesClassIdRoute,
+  UserClassesIndexRoute: UserClassesIndexRoute,
+  UserDashboardIndexRoute: UserDashboardIndexRoute,
+  UserStudentsIndexRoute: UserStudentsIndexRoute,
+  UserSubjectsIndexRoute: UserSubjectsIndexRoute,
+  UserTermsIndexRoute: UserTermsIndexRoute,
+}
+
+const UserRouteRouteWithChildren = UserRouteRoute._addFileChildren(
+  UserRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  UserRouteRoute: UserRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
