@@ -1,7 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
-import type { ActionResult, Subject, SubjectWithStats } from "#/types";
-import { handleServerError } from "#/utils/server-error.server";
 import {
 	countSubjectsRecord,
 	createSubjectRecord,
@@ -9,7 +6,10 @@ import {
 	listSubjectsWithStats,
 	resolveSubjectConstraintError,
 	updateSubjectRecord,
-} from "#/utils/subjects.server";
+} from "#/db/repositories/subjects.repository.server";
+import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
+import type { ActionResult, Subject, SubjectWithStats } from "#/types";
+import { handleServerError } from "#/utils/server-error.server";
 import {
 	subjectFormSchema,
 	subjectIdSchema,

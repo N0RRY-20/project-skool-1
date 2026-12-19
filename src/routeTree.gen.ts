@@ -20,6 +20,7 @@ import { Route as AdminClassesIndexRouteImport } from './routes/admin/classes/in
 import { Route as AdminClassesClassIdRouteImport } from './routes/admin/classes/$classId'
 import { Route as AdminDashboardIndexRouteImport } from './routes/admin/dashboard/index'
 import { Route as AdminSchedulesIndexRouteImport } from './routes/admin/schedules/index'
+import { Route as AdminSessionsIndexRouteImport } from './routes/admin/sessions/index'
 import { Route as AdminStudentsIndexRouteImport } from './routes/admin/students/index'
 import { Route as AdminSubjectsIndexRouteImport } from './routes/admin/subjects/index'
 import { Route as AdminTeachersIndexRouteImport } from './routes/admin/teachers/index'
@@ -27,6 +28,8 @@ import { Route as AdminTermsIndexRouteImport } from './routes/admin/terms/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as GuruDashboardIndexRouteImport } from './routes/guru/dashboard/index'
 import { Route as GuruSchedulesIndexRouteImport } from './routes/guru/schedules/index'
+import { Route as GuruSessionsIndexRouteImport } from './routes/guru/sessions/index'
+import { Route as GuruSessionsSessionIdRouteImport } from './routes/guru/sessions/$sessionId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -82,6 +85,11 @@ const AdminSchedulesIndexRoute = AdminSchedulesIndexRouteImport.update({
   path: '/schedules/',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminSessionsIndexRoute = AdminSessionsIndexRouteImport.update({
+  id: '/sessions/',
+  path: '/sessions/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminStudentsIndexRoute = AdminStudentsIndexRouteImport.update({
   id: '/students/',
   path: '/students/',
@@ -117,6 +125,16 @@ const GuruSchedulesIndexRoute = GuruSchedulesIndexRouteImport.update({
   path: '/schedules/',
   getParentRoute: () => GuruRouteRoute,
 } as any)
+const GuruSessionsIndexRoute = GuruSessionsIndexRouteImport.update({
+  id: '/sessions/',
+  path: '/sessions/',
+  getParentRoute: () => GuruRouteRoute,
+} as any)
+const GuruSessionsSessionIdRoute = GuruSessionsSessionIdRouteImport.update({
+  id: '/sessions/$sessionId',
+  path: '/sessions/$sessionId',
+  getParentRoute: () => GuruRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -127,15 +145,18 @@ export interface FileRoutesByFullPath {
   '/guru/': typeof GuruIndexRoute
   '/admin/classes/$classId': typeof AdminClassesClassIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/guru/sessions/$sessionId': typeof GuruSessionsSessionIdRoute
   '/admin/classes/': typeof AdminClassesIndexRoute
   '/admin/dashboard/': typeof AdminDashboardIndexRoute
   '/admin/schedules/': typeof AdminSchedulesIndexRoute
+  '/admin/sessions/': typeof AdminSessionsIndexRoute
   '/admin/students/': typeof AdminStudentsIndexRoute
   '/admin/subjects/': typeof AdminSubjectsIndexRoute
   '/admin/teachers/': typeof AdminTeachersIndexRoute
   '/admin/terms/': typeof AdminTermsIndexRoute
   '/guru/dashboard/': typeof GuruDashboardIndexRoute
   '/guru/schedules/': typeof GuruSchedulesIndexRoute
+  '/guru/sessions/': typeof GuruSessionsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -144,15 +165,18 @@ export interface FileRoutesByTo {
   '/guru': typeof GuruIndexRoute
   '/admin/classes/$classId': typeof AdminClassesClassIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/guru/sessions/$sessionId': typeof GuruSessionsSessionIdRoute
   '/admin/classes': typeof AdminClassesIndexRoute
   '/admin/dashboard': typeof AdminDashboardIndexRoute
   '/admin/schedules': typeof AdminSchedulesIndexRoute
+  '/admin/sessions': typeof AdminSessionsIndexRoute
   '/admin/students': typeof AdminStudentsIndexRoute
   '/admin/subjects': typeof AdminSubjectsIndexRoute
   '/admin/teachers': typeof AdminTeachersIndexRoute
   '/admin/terms': typeof AdminTermsIndexRoute
   '/guru/dashboard': typeof GuruDashboardIndexRoute
   '/guru/schedules': typeof GuruSchedulesIndexRoute
+  '/guru/sessions': typeof GuruSessionsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -165,15 +189,18 @@ export interface FileRoutesById {
   '/guru/': typeof GuruIndexRoute
   '/admin/classes/$classId': typeof AdminClassesClassIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/guru/sessions/$sessionId': typeof GuruSessionsSessionIdRoute
   '/admin/classes/': typeof AdminClassesIndexRoute
   '/admin/dashboard/': typeof AdminDashboardIndexRoute
   '/admin/schedules/': typeof AdminSchedulesIndexRoute
+  '/admin/sessions/': typeof AdminSessionsIndexRoute
   '/admin/students/': typeof AdminStudentsIndexRoute
   '/admin/subjects/': typeof AdminSubjectsIndexRoute
   '/admin/teachers/': typeof AdminTeachersIndexRoute
   '/admin/terms/': typeof AdminTermsIndexRoute
   '/guru/dashboard/': typeof GuruDashboardIndexRoute
   '/guru/schedules/': typeof GuruSchedulesIndexRoute
+  '/guru/sessions/': typeof GuruSessionsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -186,15 +213,18 @@ export interface FileRouteTypes {
     | '/guru/'
     | '/admin/classes/$classId'
     | '/api/auth/$'
+    | '/guru/sessions/$sessionId'
     | '/admin/classes/'
     | '/admin/dashboard/'
     | '/admin/schedules/'
+    | '/admin/sessions/'
     | '/admin/students/'
     | '/admin/subjects/'
     | '/admin/teachers/'
     | '/admin/terms/'
     | '/guru/dashboard/'
     | '/guru/schedules/'
+    | '/guru/sessions/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -203,15 +233,18 @@ export interface FileRouteTypes {
     | '/guru'
     | '/admin/classes/$classId'
     | '/api/auth/$'
+    | '/guru/sessions/$sessionId'
     | '/admin/classes'
     | '/admin/dashboard'
     | '/admin/schedules'
+    | '/admin/sessions'
     | '/admin/students'
     | '/admin/subjects'
     | '/admin/teachers'
     | '/admin/terms'
     | '/guru/dashboard'
     | '/guru/schedules'
+    | '/guru/sessions'
   id:
     | '__root__'
     | '/'
@@ -223,15 +256,18 @@ export interface FileRouteTypes {
     | '/guru/'
     | '/admin/classes/$classId'
     | '/api/auth/$'
+    | '/guru/sessions/$sessionId'
     | '/admin/classes/'
     | '/admin/dashboard/'
     | '/admin/schedules/'
+    | '/admin/sessions/'
     | '/admin/students/'
     | '/admin/subjects/'
     | '/admin/teachers/'
     | '/admin/terms/'
     | '/guru/dashboard/'
     | '/guru/schedules/'
+    | '/guru/sessions/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -321,6 +357,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSchedulesIndexRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/sessions/': {
+      id: '/admin/sessions/'
+      path: '/sessions'
+      fullPath: '/admin/sessions/'
+      preLoaderRoute: typeof AdminSessionsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/students/': {
       id: '/admin/students/'
       path: '/students'
@@ -370,6 +413,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuruSchedulesIndexRouteImport
       parentRoute: typeof GuruRouteRoute
     }
+    '/guru/sessions/': {
+      id: '/guru/sessions/'
+      path: '/sessions'
+      fullPath: '/guru/sessions/'
+      preLoaderRoute: typeof GuruSessionsIndexRouteImport
+      parentRoute: typeof GuruRouteRoute
+    }
+    '/guru/sessions/$sessionId': {
+      id: '/guru/sessions/$sessionId'
+      path: '/sessions/$sessionId'
+      fullPath: '/guru/sessions/$sessionId'
+      preLoaderRoute: typeof GuruSessionsSessionIdRouteImport
+      parentRoute: typeof GuruRouteRoute
+    }
   }
 }
 
@@ -391,6 +448,7 @@ interface AdminRouteRouteChildren {
   AdminClassesIndexRoute: typeof AdminClassesIndexRoute
   AdminDashboardIndexRoute: typeof AdminDashboardIndexRoute
   AdminSchedulesIndexRoute: typeof AdminSchedulesIndexRoute
+  AdminSessionsIndexRoute: typeof AdminSessionsIndexRoute
   AdminStudentsIndexRoute: typeof AdminStudentsIndexRoute
   AdminSubjectsIndexRoute: typeof AdminSubjectsIndexRoute
   AdminTeachersIndexRoute: typeof AdminTeachersIndexRoute
@@ -403,6 +461,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminClassesIndexRoute: AdminClassesIndexRoute,
   AdminDashboardIndexRoute: AdminDashboardIndexRoute,
   AdminSchedulesIndexRoute: AdminSchedulesIndexRoute,
+  AdminSessionsIndexRoute: AdminSessionsIndexRoute,
   AdminStudentsIndexRoute: AdminStudentsIndexRoute,
   AdminSubjectsIndexRoute: AdminSubjectsIndexRoute,
   AdminTeachersIndexRoute: AdminTeachersIndexRoute,
@@ -415,14 +474,18 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 
 interface GuruRouteRouteChildren {
   GuruIndexRoute: typeof GuruIndexRoute
+  GuruSessionsSessionIdRoute: typeof GuruSessionsSessionIdRoute
   GuruDashboardIndexRoute: typeof GuruDashboardIndexRoute
   GuruSchedulesIndexRoute: typeof GuruSchedulesIndexRoute
+  GuruSessionsIndexRoute: typeof GuruSessionsIndexRoute
 }
 
 const GuruRouteRouteChildren: GuruRouteRouteChildren = {
   GuruIndexRoute: GuruIndexRoute,
+  GuruSessionsSessionIdRoute: GuruSessionsSessionIdRoute,
   GuruDashboardIndexRoute: GuruDashboardIndexRoute,
   GuruSchedulesIndexRoute: GuruSchedulesIndexRoute,
+  GuruSessionsIndexRoute: GuruSessionsIndexRoute,
 }
 
 const GuruRouteRouteWithChildren = GuruRouteRoute._addFileChildren(

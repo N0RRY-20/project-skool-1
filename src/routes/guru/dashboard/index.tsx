@@ -1,19 +1,34 @@
-import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
 import {
+	createFileRoute,
+	getRouteApi,
+	Link,
+	useNavigate,
+} from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import {
+	AlertCircle,
 	ArrowRight,
 	BookOpen,
 	CalendarDays,
+	ClipboardList,
 	Clock,
 	GraduationCap,
 	MapPin,
+	PlayCircle,
 	Users,
 } from "lucide-react";
+import { useState } from "react";
 import {
 	formatScheduleTimeLabel,
 	getCurrentIsoDayOfWeek,
 	getScheduleDayLabel,
+	getSessionStatusLabel,
+	getTodayDateString,
 } from "#/constants";
+import type { TeacherScheduleItem } from "#/types";
+import { getErrorMessage } from "#/utils/error";
 import { getMyTeacherWorkspaceFn } from "#/utils/schedules.functions";
+import { createTeachingSessionFn } from "#/utils/teaching-sessions.functions";
 
 const guruLayoutApi = getRouteApi("/guru");
 
@@ -32,6 +47,12 @@ export const Route = createFileRoute("/guru/dashboard/")({
 function GuruDashboardPage() {
 	const { session } = guruLayoutApi.useRouteContext();
 	const data = Route.useLoaderData();
+	const navigate = useNavigate();
+	const createSession = useServerFn(createTeachingSessionFn);
+	const [busyScheduleId, setBusyScheduleId] = useState<number | null>(null);
+	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+	const todayDate = getTodayDateString();
 	const todayIso = getCurrentIsoDayOfWeek();
 	const todayLabel = getScheduleDayLabel(todayIso);
 
@@ -46,6 +67,45 @@ function GuruDashboardPage() {
 				(item) => item.termId === data.activeTerm?.id,
 			)
 		: data.assignedSubjects;
+
+	async function handleStartSession(item: TeacherScheduleItem) {
+		setErrorMessage(null);
+		const existing = data.todaySessionByScheduleId[item.id];
+		if (existing) {
+			await navigate({
+				to: "/guru/sessions/$sessionId",
+				params: { sessionId: String(existing.id) },
+			});
+			return;
+		}
+
+		setBusyScheduleId(item.id);
+		try {
+			const result = await createSession({
+				data: {
+					classSubjectId: item.classSubjectId,
+					scheduleId: item.id,
+					sessionDate: todayDate,
+					meetingNo: null,
+					sessionNotes: null,
+				},
+			});
+			if (!result.success) {
+				setErrorMessage(result.error);
+				return;
+			}
+			await navigate({
+				to: "/guru/sessions/$sessionId",
+				params: { sessionId: String(result.data.id) },
+			});
+		} catch (error) {
+			setErrorMessage(
+				getErrorMessage(error, "Gagal membuka pertemuan mengajar."),
+			);
+		} finally {
+			setBusyScheduleId(null);
+		}
+	}
 
 	return (
 		<div className="space-y-6 rise-in">
@@ -66,20 +126,39 @@ function GuruDashboardPage() {
 						</p>
 					</div>
 
-					<Link
-						to="/guru/schedules"
-						className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[var(--lagoon-deep)] px-4 py-2.5 text-sm font-semibold !text-white no-underline shadow-sm hover:bg-[#246f76] self-start"
-					>
-						<CalendarDays className="h-4 w-4 text-white" />
-						<span className="text-white">Lihat Jadwal Lengkap</span>
-						<ArrowRight className="h-4 w-4 text-white" />
-					</Link>
+					<div className="flex flex-wrap items-center gap-2.5 self-start">
+						<Link
+							to="/guru/sessions"
+							className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[var(--lagoon-deep)] px-4 py-2.5 text-sm font-semibold !text-white no-underline shadow-sm hover:bg-[#246f76]"
+						>
+							<ClipboardList className="h-4 w-4 text-white" />
+							<span className="text-white">Pertemuan Mengajar</span>
+							<ArrowRight className="h-4 w-4 text-white" />
+						</Link>
+						<Link
+							to="/guru/schedules"
+							className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--chip-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--sea-ink)] no-underline hover:bg-[var(--link-bg-hover)]"
+						>
+							<CalendarDays className="h-4 w-4 text-[var(--lagoon-deep)]" />
+							<span>Jadwal Lengkap</span>
+						</Link>
+					</div>
 				</div>
 			</section>
 
+			{errorMessage ? (
+				<div
+					role="alert"
+					className="flex items-start gap-3 rounded-2xl border border-red-300 bg-red-50/90 px-4 py-3 text-sm text-red-900"
+				>
+					<AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-red-600" />
+					<span className="flex-1">{errorMessage}</span>
+				</div>
+			) : null}
+
 			<section
 				aria-label="Ringkasan Mengajar"
-				className="grid gap-4 sm:grid-cols-3"
+				className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
 			>
 				<article className="feature-card rounded-2xl border border-[var(--line)] p-5 space-y-2">
 					<div className="flex items-center justify-between gap-2">
@@ -134,6 +213,30 @@ function GuruDashboardPage() {
 						Sebagai guru pengampu utama.
 					</p>
 				</article>
+
+				<article className="feature-card rounded-2xl border border-[var(--line)] p-5 space-y-2">
+					<div className="flex items-center justify-between gap-2">
+						<span className="text-xs font-bold uppercase tracking-wider text-[var(--kicker)]">
+							Pertemuan Mengajar
+						</span>
+						<span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--chip-line)] bg-[var(--chip-bg)] text-[var(--palm)]">
+							<ClipboardList className="h-4 w-4" />
+						</span>
+					</div>
+					<p className="text-2xl font-bold text-[var(--sea-ink)]">
+						{data.sessionSummary.activeTermSessions} Sesi
+					</p>
+					<p className="text-xs text-[var(--sea-ink-soft)]">
+						<Link
+							to="/guru/sessions"
+							className="font-semibold text-[var(--lagoon-deep)] hover:underline"
+						>
+							{data.sessionSummary.draftSessions > 0
+								? `${data.sessionSummary.draftSessions} draf belum disahkan →`
+								: "Buka riwayat pertemuan →"}
+						</Link>
+					</p>
+				</article>
 			</section>
 
 			<section className="island-shell rounded-2xl p-6 space-y-4">
@@ -172,50 +275,89 @@ function GuruDashboardPage() {
 					</div>
 				) : (
 					<div className="grid gap-3 md:grid-cols-2">
-						{todaySchedules.map((item) => (
-							<article
-								key={item.id}
-								className="rounded-2xl border border-[var(--line)] bg-[var(--chip-bg)] p-4 space-y-2"
-							>
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<span className="inline-flex items-center gap-1 rounded-lg border border-[var(--chip-line)] bg-white px-2.5 py-0.5 text-xs font-bold text-[var(--lagoon-deep)]">
-										<Clock className="h-3.5 w-3.5" />
-										{formatScheduleTimeLabel(item)}
-									</span>
-									{item.isTeacherOverride ? (
-										<span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-											Pengganti
-										</span>
-									) : (
-										<span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-											Utama
-										</span>
-									)}
-								</div>
+						{todaySchedules.map((item) => {
+							const existing = data.todaySessionByScheduleId[item.id];
+							const isBusy = busyScheduleId === item.id;
+							return (
+								<article
+									key={item.id}
+									className="rounded-2xl border border-[var(--line)] bg-[var(--chip-bg)] p-4 flex flex-col justify-between gap-3"
+								>
+									<div className="space-y-2">
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<span className="inline-flex items-center gap-1 rounded-lg border border-[var(--chip-line)] bg-white px-2.5 py-0.5 text-xs font-bold text-[var(--lagoon-deep)]">
+												<Clock className="h-3.5 w-3.5" />
+												{formatScheduleTimeLabel(item)}
+											</span>
+											{existing ? (
+												<span
+													className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+														existing.status === "approved"
+															? "bg-emerald-100 text-emerald-800"
+															: "bg-amber-100 text-amber-900"
+													}`}
+												>
+													{getSessionStatusLabel(existing.status)}
+												</span>
+											) : item.isTeacherOverride ? (
+												<span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+													Pengganti
+												</span>
+											) : (
+												<span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+													Utama
+												</span>
+											)}
+										</div>
 
-								<div>
-									<h3 className="text-base font-bold text-[var(--sea-ink)]">
-										{item.subjectName}
-									</h3>
-									<p className="text-xs font-semibold text-[var(--sea-ink-soft)]">
-										{item.className} (Tingkat {item.gradeLevel})
-									</p>
-								</div>
+										<div>
+											<h3 className="text-base font-bold text-[var(--sea-ink)]">
+												{item.subjectName}
+											</h3>
+											<p className="text-xs font-semibold text-[var(--sea-ink-soft)]">
+												{item.className} (Tingkat {item.gradeLevel})
+											</p>
+										</div>
 
-								<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--sea-ink-soft)]">
-									<span className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5">
-										<Users className="h-3 w-3 text-[var(--lagoon-deep)]" />
-										{item.enrollmentCount} santri
-									</span>
-									{item.room ? (
-										<span className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5">
-											<MapPin className="h-3 w-3 text-[var(--palm)]" />
-											{item.room}
-										</span>
-									) : null}
-								</div>
-							</article>
-						))}
+										<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--sea-ink-soft)]">
+											<span className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5">
+												<Users className="h-3 w-3 text-[var(--lagoon-deep)]" />
+												{item.enrollmentCount} santri
+											</span>
+											{item.room ? (
+												<span className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5">
+													<MapPin className="h-3 w-3 text-[var(--palm)]" />
+													{item.room}
+												</span>
+											) : null}
+										</div>
+									</div>
+
+									<button
+										type="button"
+										disabled={isBusy}
+										onClick={() => void handleStartSession(item)}
+										className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+											existing
+												? "border border-[var(--lagoon-deep)] bg-white text-[var(--lagoon-deep)] hover:bg-[var(--link-bg-hover)]"
+												: "bg-[var(--lagoon-deep)] text-white hover:bg-[#246f76]"
+										}`}
+									>
+										{existing ? (
+											<>
+												<span>Buka Jurnal Hari Ini</span>
+												<ArrowRight className="h-3.5 w-3.5" />
+											</>
+										) : (
+											<>
+												<PlayCircle className="h-4 w-4 text-white" />
+												<span>{isBusy ? "Membuka..." : "Mulai Pertemuan"}</span>
+											</>
+										)}
+									</button>
+								</article>
+							);
+						})}
 					</div>
 				)}
 			</section>

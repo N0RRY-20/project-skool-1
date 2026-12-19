@@ -11,7 +11,7 @@ import {
 	CalendarDays,
 	CalendarRange,
 	CheckCircle2,
-	Clock,
+	ClipboardList,
 	LayoutDashboard,
 	LogOut,
 	Mic,
@@ -79,6 +79,11 @@ const GURU_NAV_ITEMS = [
 		to: "/guru/schedules",
 		label: "Jadwal Mengajar",
 		icon: CalendarDays,
+	},
+	{
+		to: "/guru/sessions",
+		label: "Pertemuan Mengajar",
+		icon: ClipboardList,
 	},
 ] as const;
 
@@ -193,7 +198,7 @@ function GuruLayout() {
 									<Link
 										key={item.to}
 										to={item.to}
-										activeOptions={{ exact: true }}
+										activeOptions={{ exact: item.to !== "/guru/sessions" }}
 										activeProps={{
 											className:
 												"bg-[var(--lagoon-deep)] !text-white shadow-sm",
@@ -221,11 +226,6 @@ function GuruLayout() {
 									</Link>
 								);
 							})}
-
-							<div className="hidden lg:flex items-center gap-2.5 rounded-xl border border-dashed border-[var(--line)] bg-[var(--chip-bg)]/70 px-3.5 py-2.5 text-xs font-medium text-[var(--sea-ink-soft)]">
-								<Clock className="h-4 w-4 shrink-0 text-[var(--sea-ink-soft)]" />
-								<span>Pertemuan Mengajar (Tahap Berikutnya)</span>
-							</div>
 						</nav>
 
 						{userIsAdmin ? (

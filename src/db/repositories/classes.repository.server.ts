@@ -1,5 +1,10 @@
 import { and, asc, count, desc, eq, max, sql } from "drizzle-orm";
 import { db } from "#/db/index.server";
+import { checkClassSubjectTeacherReassignmentConflict } from "#/db/repositories/schedules.repository.server";
+import {
+	listAssignableTeachers,
+	validateAssignableTeacherId,
+} from "#/db/repositories/teachers.repository.server";
 import {
 	academicTerms,
 	assessments,
@@ -27,12 +32,7 @@ import type {
 	ClassSubject,
 } from "#/types";
 import type { GradingConfig } from "#/types/db-json";
-import { checkClassSubjectTeacherReassignmentConflict } from "#/utils/schedules.server";
 import { extractPgErrorInfo } from "#/utils/server-error.server";
-import {
-	listAssignableTeachers,
-	validateAssignableTeacherId,
-} from "#/utils/teachers.server";
 import type {
 	ClassEnrollmentBatchInput,
 	ClassEnrollmentUpdateInput,

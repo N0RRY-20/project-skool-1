@@ -1,12 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
-import type {
-	ActionResult,
-	TeacherAccountWithStats,
-	TeacherOption,
-	TeachersSummaryStats,
-} from "#/types";
-import { handleServerError } from "#/utils/server-error.server";
 import {
 	countTeachersSummaryRecord,
 	createTeacherRecord,
@@ -16,7 +8,15 @@ import {
 	resolveTeacherConstraintError,
 	toggleTeacherStatusRecord,
 	updateTeacherRecord,
-} from "#/utils/teachers.server";
+} from "#/db/repositories/teachers.repository.server";
+import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
+import type {
+	ActionResult,
+	TeacherAccountWithStats,
+	TeacherOption,
+	TeachersSummaryStats,
+} from "#/types";
+import { handleServerError } from "#/utils/server-error.server";
 import {
 	createTeacherSchema,
 	resetTeacherPasswordSchema,
@@ -165,7 +165,7 @@ export const deleteTeacherFn = createServerFn({ method: "POST" })
 					return {
 						success: false,
 						error:
-							"Akun tidak dapat dihapus karena masih ditugaskan pada mata pelajaran kelas atau jadwal override. Alihkan pengampu terlebih dahulu atau nonaktifkan akun.",
+							"Akun tidak dapat dihapus karena masih ditugaskan pada mata pelajaran kelas, jadwal override, atau riwayat pertemuan mengajar. Alihkan pengampu terlebih dahulu atau nonaktifkan akun.",
 					};
 				}
 				return {

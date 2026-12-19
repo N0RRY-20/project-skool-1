@@ -12,6 +12,7 @@ import {
 	CalendarDays,
 	CalendarRange,
 	CheckCircle2,
+	ClipboardList,
 	GraduationCap,
 	LayoutDashboard,
 	LogOut,
@@ -121,6 +122,11 @@ const NAV_ITEMS = [
 		to: "/admin/schedules",
 		label: "Jadwal Mapel",
 		icon: CalendarDays,
+	},
+	{
+		to: "/admin/sessions",
+		label: "Jurnal Mengajar",
+		icon: ClipboardList,
 	},
 ] as const;
 

@@ -1,5 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
+	activateAcademicTermRecord,
+	createAcademicTermRecord,
+	deleteAcademicTermRecord,
+	getActiveAcademicTermSummary,
+	listAcademicTermsWithStats,
+	resolveAcademicTermConstraintError,
+	updateAcademicTermRecord,
+} from "#/db/repositories/academic-terms.repository.server";
+import {
 	loggingMiddleware,
 	requireAdminMiddleware,
 	requireTeacherOrAdminMiddleware,
@@ -10,15 +19,6 @@ import type {
 	ActionResult,
 	ActiveAcademicTermSummary,
 } from "#/types";
-import {
-	activateAcademicTermRecord,
-	createAcademicTermRecord,
-	deleteAcademicTermRecord,
-	getActiveAcademicTermSummary,
-	listAcademicTermsWithStats,
-	resolveAcademicTermConstraintError,
-	updateAcademicTermRecord,
-} from "#/utils/academic-terms.server";
 import { handleServerError } from "#/utils/server-error.server";
 import {
 	academicTermFormSchema,

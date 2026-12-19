@@ -1,5 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import {
+	countSchedulesSummaryRecord,
+	createScheduleRecord,
+	deleteScheduleRecord,
+	getAdminSchedulesOverviewData,
+	getTeacherWorkspaceData,
+	resolveScheduleConstraintError,
+	updateScheduleRecord,
+} from "#/db/repositories/schedules.repository.server";
+import {
 	loggingMiddleware,
 	requireAdminMiddleware,
 	requireTeacherOrAdminMiddleware,
@@ -10,15 +19,6 @@ import type {
 	ClassSchedule,
 	TeacherWorkspaceData,
 } from "#/types";
-import {
-	countSchedulesSummaryRecord,
-	createScheduleRecord,
-	deleteScheduleRecord,
-	getAdminSchedulesOverviewData,
-	getTeacherWorkspaceData,
-	resolveScheduleConstraintError,
-	updateScheduleRecord,
-} from "#/utils/schedules.server";
 import { handleServerError } from "#/utils/server-error.server";
 import {
 	scheduleFormSchema,

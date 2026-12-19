@@ -25,6 +25,7 @@ export const userRelations = relations(user, ({ many }) => ({
 	accounts: many(account),
 	assignedClassSubjects: many(classSubjects),
 	overrideSchedules: many(classSchedules),
+	teachingSessions: many(teachingSessions),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -86,16 +87,20 @@ export const classSubjectsRelations = relations(
 	}),
 );
 
-export const classSchedulesRelations = relations(classSchedules, ({ one }) => ({
-	classSubject: one(classSubjects, {
-		fields: [classSchedules.classSubjectId],
-		references: [classSubjects.id],
+export const classSchedulesRelations = relations(
+	classSchedules,
+	({ one, many }) => ({
+		classSubject: one(classSubjects, {
+			fields: [classSchedules.classSubjectId],
+			references: [classSubjects.id],
+		}),
+		teacher: one(user, {
+			fields: [classSchedules.teacherId],
+			references: [user.id],
+		}),
+		teachingSessions: many(teachingSessions),
 	}),
-	teacher: one(user, {
-		fields: [classSchedules.teacherId],
-		references: [user.id],
-	}),
-}));
+);
 
 export const studentsRelations = relations(students, ({ many }) => ({
 	enrollments: many(classEnrollments),
@@ -129,6 +134,14 @@ export const teachingSessionsRelations = relations(
 		classSubject: one(classSubjects, {
 			fields: [teachingSessions.classSubjectId],
 			references: [classSubjects.id],
+		}),
+		teacher: one(user, {
+			fields: [teachingSessions.teacherId],
+			references: [user.id],
+		}),
+		schedule: one(classSchedules, {
+			fields: [teachingSessions.scheduleId],
+			references: [classSchedules.id],
 		}),
 		attendanceRecords: many(attendanceRecords),
 		behaviorLogs: many(behaviorLogs),

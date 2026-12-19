@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { CalendarDays, Clock, MapPin, Users } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, CalendarDays, Clock, MapPin, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
 	formatScheduleTimeLabel,
@@ -252,6 +252,20 @@ function GuruSchedulesPage() {
 													Catatan: {item.notes}
 												</p>
 											) : null}
+
+											<div className="pt-1">
+												<Link
+													to="/guru/sessions"
+													search={{
+														scheduleId: item.id,
+														classSubjectId: item.classSubjectId,
+													}}
+													className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--chip-line)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--lagoon-deep)] no-underline hover:bg-[var(--link-bg-hover)]"
+												>
+													<span>Mulai / Buka Pertemuan</span>
+													<ArrowRight className="h-3.5 w-3.5" />
+												</Link>
+											</div>
 										</article>
 									))}
 								</div>

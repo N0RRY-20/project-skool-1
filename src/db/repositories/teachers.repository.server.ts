@@ -7,6 +7,7 @@ import {
 	classSchedules,
 	classSubjects,
 	session,
+	teachingSessions,
 	user,
 } from "#/db/schemas";
 import { canBeAssignedAsTeacher, isAdminRole } from "#/lib/auth-role";
@@ -542,7 +543,7 @@ export async function deleteTeacherRecord(
 			}
 		}
 
-		const [subjectRef, scheduleRef] = await Promise.all([
+		const [subjectRef, scheduleRef, sessionRef] = await Promise.all([
 			tx
 				.select({ id: classSubjects.id })
 				.from(classSubjects)
@@ -553,9 +554,14 @@ export async function deleteTeacherRecord(
 				.from(classSchedules)
 				.where(eq(classSchedules.teacherId, id))
 				.limit(1),
+			tx
+				.select({ id: teachingSessions.id })
+				.from(teachingSessions)
+				.where(eq(teachingSessions.teacherId, id))
+				.limit(1),
 		]);
 
-		if (subjectRef[0] || scheduleRef[0]) {
+		if (subjectRef[0] || scheduleRef[0] || sessionRef[0]) {
 			return { deleted: false, reason: "has_records" };
 		}
 

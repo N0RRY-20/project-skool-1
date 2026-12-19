@@ -1,4 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
+import {
+	countStudentsSummaryRecord,
+	createStudentRecord,
+	deleteStudentRecord,
+	listStudentsWithStats,
+	resolveStudentConstraintError,
+	updateStudentRecord,
+} from "#/db/repositories/students.repository.server";
 import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
 import type {
 	ActionResult,
@@ -7,14 +15,6 @@ import type {
 	StudentWithStats,
 } from "#/types";
 import { handleServerError } from "#/utils/server-error.server";
-import {
-	countStudentsSummaryRecord,
-	createStudentRecord,
-	deleteStudentRecord,
-	listStudentsWithStats,
-	resolveStudentConstraintError,
-	updateStudentRecord,
-} from "#/utils/students.server";
 import {
 	studentFormSchema,
 	studentIdSchema,

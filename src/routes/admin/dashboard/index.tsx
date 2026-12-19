@@ -19,6 +19,7 @@ import { countSchedulesSummaryFn } from "#/utils/schedules.functions";
 import { countStudentsSummaryFn } from "#/utils/students.functions";
 import { countSubjectsFn } from "#/utils/subjects.functions";
 import { countTeachersSummaryFn } from "#/utils/teachers.functions";
+import { countTeachingSessionsSummaryFn } from "#/utils/teaching-sessions.functions";
 
 const adminLayoutApi = getRouteApi("/admin");
 
@@ -30,12 +31,14 @@ export const Route = createFileRoute("/admin/dashboard/")({
 			studentSummary,
 			teacherSummary,
 			scheduleSummary,
+			sessionSummary,
 		] = await Promise.all([
 			countSubjectsFn(),
 			countClassesSummaryFn(),
 			countStudentsSummaryFn(),
 			countTeachersSummaryFn(),
 			countSchedulesSummaryFn(),
+			countTeachingSessionsSummaryFn(),
 		]);
 		return {
 			totalSubjects,
@@ -43,6 +46,7 @@ export const Route = createFileRoute("/admin/dashboard/")({
 			studentSummary,
 			teacherSummary,
 			scheduleSummary,
+			sessionSummary,
 		};
 	},
 	head: () => ({
@@ -63,6 +67,7 @@ function AdminDashboardPage() {
 		studentSummary,
 		teacherSummary,
 		scheduleSummary,
+		sessionSummary,
 	} = Route.useLoaderData();
 
 	return (
@@ -92,6 +97,14 @@ function AdminDashboardPage() {
 							<CalendarDays className="h-4 w-4 text-white" />
 							<span className="text-white">Jadwal Mapel</span>
 							<ArrowRight className="h-4 w-4 text-white" />
+						</Link>
+
+						<Link
+							to="/admin/sessions"
+							className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--chip-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--sea-ink)] no-underline hover:bg-[var(--link-bg-hover)]"
+						>
+							<ClipboardList className="h-4 w-4 text-[var(--lagoon-deep)]" />
+							<span className="text-[var(--sea-ink)]">Jurnal Mengajar</span>
 						</Link>
 
 						<Link
@@ -336,7 +349,31 @@ function AdminDashboardPage() {
 					</p>
 				</article>
 
-				<article className="feature-card rounded-2xl border border-[var(--line)] p-5 space-y-2.5 sm:col-span-2">
+				<article className="feature-card rounded-2xl border border-[var(--line)] p-5 space-y-2.5">
+					<div className="flex items-center justify-between gap-3">
+						<span className="text-xs font-bold uppercase tracking-wider text-[var(--kicker)]">
+							Pertemuan Mengajar
+						</span>
+						<span className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--chip-line)] bg-[var(--chip-bg)] text-[var(--lagoon-deep)]">
+							<ClipboardList className="h-4 w-4" />
+						</span>
+					</div>
+					<p className="text-xl font-bold text-[var(--sea-ink)]">
+						{sessionSummary.activeTermSessions} Sesi Aktif
+					</p>
+					<p className="text-sm text-[var(--sea-ink-soft)]">
+						<Link
+							to="/admin/sessions"
+							className="font-semibold text-[var(--lagoon-deep)] hover:underline"
+						>
+							{sessionSummary.totalSessions > 0
+								? `${sessionSummary.approvedSessions} disahkan dari ${sessionSummary.totalSessions} total jurnal →`
+								: "Pantau jurnal pertemuan guru →"}
+						</Link>
+					</p>
+				</article>
+
+				<article className="feature-card rounded-2xl border border-[var(--line)] p-5 space-y-2.5">
 					<div className="flex items-center justify-between gap-3">
 						<span className="text-xs font-bold uppercase tracking-wider text-[var(--kicker)]">
 							Status Fondasi

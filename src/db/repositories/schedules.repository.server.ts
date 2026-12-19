@@ -1,12 +1,17 @@
-import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
 	doScheduleSlotsOverlap,
 	formatScheduleTimeLabel,
 	getScheduleDayLabel,
+	getTodayDateString,
 	normalizeRoomKey,
 } from "#/constants";
 import { db } from "#/db/index.server";
+import {
+	listAssignableTeachers,
+	validateAssignableTeacherId,
+} from "#/db/repositories/teachers.repository.server";
 import {
 	academicTerms,
 	classEnrollments,
@@ -14,6 +19,7 @@ import {
 	classSchedules,
 	classSubjects,
 	subjects,
+	teachingSessions,
 	user,
 } from "#/db/schemas";
 import type {
@@ -24,12 +30,9 @@ import type {
 	TeacherAssignedClassSubject,
 	TeacherScheduleItem,
 	TeacherWorkspaceData,
+	TeachingSession,
 } from "#/types";
 import { extractPgErrorInfo } from "#/utils/server-error.server";
-import {
-	listAssignableTeachers,
-	validateAssignableTeacherId,
-} from "#/utils/teachers.server";
 import type { ScheduleFormInput, ScheduleUpdateInput } from "#/validation";
 
 type DbOrTx = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -654,12 +657,15 @@ export async function deleteScheduleRecord(
 export async function getTeacherWorkspaceData(
 	userId: string,
 ): Promise<TeacherWorkspaceData> {
+	const todayDate = getTodayDateString();
 	const [
 		termRows,
 		assignedRows,
 		schedules,
 		enrollmentCountRows,
 		scheduleCountRows,
+		todaySessionRows,
+		teacherSessionRows,
 	] = await Promise.all([
 		db
 			.select()
@@ -707,6 +713,37 @@ export async function getTeacherWorkspaceData(
 			})
 			.from(classSchedules)
 			.groupBy(classSchedules.classSubjectId),
+		db
+			.select({
+				id: teachingSessions.id,
+				scheduleId: teachingSessions.scheduleId,
+				status: teachingSessions.status,
+			})
+			.from(teachingSessions)
+			.where(
+				and(
+					eq(teachingSessions.sessionDate, todayDate),
+					sql`${teachingSessions.scheduleId} is not null`,
+				),
+			),
+		db
+			.select({
+				id: teachingSessions.id,
+				termId: classes.termId,
+				status: teachingSessions.status,
+			})
+			.from(teachingSessions)
+			.leftJoin(classes, eq(teachingSessions.classId, classes.id))
+			.leftJoin(
+				classSubjects,
+				eq(teachingSessions.classSubjectId, classSubjects.id),
+			)
+			.where(
+				or(
+					eq(teachingSessions.teacherId, userId),
+					eq(classSubjects.teacherId, userId),
+				),
+			),
 	]);
 
 	const enrollmentByClass = new Map<number, number>();
@@ -732,10 +769,41 @@ export async function getTeacherWorkspaceData(
 		enrollmentCount: enrollmentByClass.get(item.classId) ?? 0,
 	}));
 
+	const todaySessionByScheduleId: Record<
+		number,
+		{ id: number; status: TeachingSession["status"] }
+	> = {};
+	for (const row of todaySessionRows) {
+		if (row.scheduleId !== null) {
+			todaySessionByScheduleId[row.scheduleId] = {
+				id: row.id,
+				status: row.status,
+			};
+		}
+	}
+
+	const activeTerm = termRows.find((term) => term.isActive) ?? null;
+	let activeTermSessions = 0;
+	let draftSessions = 0;
+	for (const row of teacherSessionRows) {
+		if (activeTerm && row.termId === activeTerm.id) {
+			activeTermSessions += 1;
+		}
+		if (row.status !== "approved") {
+			draftSessions += 1;
+		}
+	}
+
 	return {
-		activeTerm: termRows.find((term) => term.isActive) ?? null,
+		activeTerm,
 		terms: termRows,
 		assignedSubjects,
 		schedules: teacherSchedules,
+		todaySessionByScheduleId,
+		sessionSummary: {
+			totalSessions: teacherSessionRows.length,
+			activeTermSessions,
+			draftSessions,
+		},
 	};
 }

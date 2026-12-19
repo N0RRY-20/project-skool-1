@@ -1,13 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
-import type {
-	ActionResult,
-	ClassDetailData,
-	ClassEnrollment,
-	ClassesOverviewData,
-	ClassRoom,
-	ClassSubject,
-} from "#/types";
 import {
 	countClassesSummaryRecord,
 	createClassRecord,
@@ -22,7 +13,16 @@ import {
 	updateClassEnrollmentRecord,
 	updateClassRecord,
 	updateClassSubjectRecord,
-} from "#/utils/classes.server";
+} from "#/db/repositories/classes.repository.server";
+import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
+import type {
+	ActionResult,
+	ClassDetailData,
+	ClassEnrollment,
+	ClassesOverviewData,
+	ClassRoom,
+	ClassSubject,
+} from "#/types";
 import { handleServerError } from "#/utils/server-error.server";
 import {
 	classEnrollmentBatchSchema,
