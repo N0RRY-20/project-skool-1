@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { admin } from "better-auth/plugins/admin";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { getTrustedOrigins, serverEnv } from "#/config/env.server";
 import { db } from "#/db/index.server";
@@ -20,6 +21,7 @@ export const auth = betterAuth({
 		enabled: true,
 	},
 	plugins: [
+		admin(),
 		// Wajib berada di urutan paling akhir untuk penanganan cookie TanStack Start.
 		tanstackStartCookies(),
 	],

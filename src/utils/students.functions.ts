@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loggingMiddleware } from "#/middlewares";
+import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
 import type {
 	ActionResult,
 	Student,
@@ -29,7 +29,7 @@ const STUDENTS_DELETE_ERROR =
 	"Terjadi kesalahan saat menghapus data santri. Silakan coba lagi.";
 
 export const listStudentsFn = createServerFn({ method: "GET" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.handler(async (): Promise<StudentWithStats[]> => {
 		try {
 			return await listStudentsWithStats();
@@ -39,7 +39,7 @@ export const listStudentsFn = createServerFn({ method: "GET" })
 	});
 
 export const countStudentsSummaryFn = createServerFn({ method: "GET" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.handler(async (): Promise<StudentsSummaryStats> => {
 		try {
 			return await countStudentsSummaryRecord();
@@ -53,7 +53,7 @@ export const countStudentsSummaryFn = createServerFn({ method: "GET" })
 	});
 
 export const createStudentFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(studentFormSchema)
 	.handler(async ({ data }): Promise<ActionResult<Student>> => {
 		try {
@@ -69,7 +69,7 @@ export const createStudentFn = createServerFn({ method: "POST" })
 	});
 
 export const updateStudentFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(studentUpdateSchema)
 	.handler(async ({ data }): Promise<ActionResult<Student>> => {
 		try {
@@ -91,7 +91,7 @@ export const updateStudentFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteStudentFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(studentIdSchema)
 	.handler(async ({ data }): Promise<ActionResult<{ id: number }>> => {
 		try {

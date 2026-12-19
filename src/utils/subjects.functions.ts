@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loggingMiddleware } from "#/middlewares";
+import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
 import type { ActionResult, Subject, SubjectWithStats } from "#/types";
 import { handleServerError } from "#/utils/server-error.server";
 import {
@@ -24,7 +24,7 @@ const SUBJECTS_DELETE_ERROR =
 	"Terjadi kesalahan saat menghapus mata pelajaran. Silakan coba lagi.";
 
 export const listSubjectsFn = createServerFn({ method: "GET" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.handler(async (): Promise<SubjectWithStats[]> => {
 		try {
 			return await listSubjectsWithStats();
@@ -34,7 +34,7 @@ export const listSubjectsFn = createServerFn({ method: "GET" })
 	});
 
 export const countSubjectsFn = createServerFn({ method: "GET" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.handler(async (): Promise<number> => {
 		try {
 			return await countSubjectsRecord();
@@ -44,7 +44,7 @@ export const countSubjectsFn = createServerFn({ method: "GET" })
 	});
 
 export const createSubjectFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(subjectFormSchema)
 	.handler(async ({ data }): Promise<ActionResult<Subject>> => {
 		try {
@@ -60,7 +60,7 @@ export const createSubjectFn = createServerFn({ method: "POST" })
 	});
 
 export const updateSubjectFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(subjectUpdateSchema)
 	.handler(async ({ data }): Promise<ActionResult<Subject>> => {
 		try {
@@ -82,7 +82,7 @@ export const updateSubjectFn = createServerFn({ method: "POST" })
 	});
 
 export const deleteSubjectFn = createServerFn({ method: "POST" })
-	.middleware([loggingMiddleware])
+	.middleware([loggingMiddleware, requireAdminMiddleware])
 	.validator(subjectIdSchema)
 	.handler(async ({ data }): Promise<ActionResult<{ id: number }>> => {
 		try {

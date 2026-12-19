@@ -139,7 +139,10 @@ export function handleServerError(
 	error: unknown,
 	fallbackMessage = DEFAULT_SERVER_ERROR_MESSAGE,
 ): never {
-	if (error instanceof Error && error.message === "Unauthorized") {
+	if (
+		error instanceof Error &&
+		(error.message === "Unauthorized" || error.message === "Forbidden")
+	) {
 		throw error;
 	}
 
