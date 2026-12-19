@@ -6,8 +6,7 @@ export const subjects = pgTable(
 	{
 		id: idColumn(),
 		name: text("name").notNull(),
-		code: text("code").notNull(),
 		...timestamps,
 	},
-	(table) => [unique("subjects_code_unique").on(table.code)],
+	(table) => [unique("subjects_name_unique").on(table.name)],
 );

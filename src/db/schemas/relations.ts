@@ -7,6 +7,7 @@ import { attendanceRecords } from "./attendance-records";
 import { auditLogs } from "./audit-logs";
 import { behaviorLogs } from "./behavior-logs";
 import { classEnrollments } from "./class-enrollments";
+import { classSubjects } from "./class-subjects";
 import { classes } from "./classes";
 import { lessonTopics } from "./lesson-topics";
 import { questionBank } from "./question-bank";
@@ -22,7 +23,7 @@ export const academicTermsRelations = relations(academicTerms, ({ many }) => ({
 }));
 
 export const subjectsRelations = relations(subjects, ({ many }) => ({
-	classes: many(classes),
+	classSubjects: many(classSubjects),
 	lessonTopics: many(lessonTopics),
 	questionBank: many(questionBank),
 }));
@@ -32,18 +33,30 @@ export const classesRelations = relations(classes, ({ one, many }) => ({
 		fields: [classes.termId],
 		references: [academicTerms.id],
 	}),
-	subject: one(subjects, {
-		fields: [classes.subjectId],
-		references: [subjects.id],
-	}),
+	classSubjects: many(classSubjects),
 	enrollments: many(classEnrollments),
 	teachingSessions: many(teachingSessions),
 	behaviorLogs: many(behaviorLogs),
 	lessonTopics: many(lessonTopics),
 	voiceInteractions: many(voiceInteractions),
-	assessments: many(assessments),
-	termGrades: many(termGrades),
 }));
+
+export const classSubjectsRelations = relations(
+	classSubjects,
+	({ one, many }) => ({
+		class: one(classes, {
+			fields: [classSubjects.classId],
+			references: [classes.id],
+		}),
+		subject: one(subjects, {
+			fields: [classSubjects.subjectId],
+			references: [subjects.id],
+		}),
+		teachingSessions: many(teachingSessions),
+		assessments: many(assessments),
+		termGrades: many(termGrades),
+	}),
+);
 
 export const studentsRelations = relations(students, ({ many }) => ({
 	enrollments: many(classEnrollments),
@@ -73,6 +86,10 @@ export const teachingSessionsRelations = relations(
 		class: one(classes, {
 			fields: [teachingSessions.classId],
 			references: [classes.id],
+		}),
+		classSubject: one(classSubjects, {
+			fields: [teachingSessions.classSubjectId],
+			references: [classSubjects.id],
 		}),
 		attendanceRecords: many(attendanceRecords),
 		behaviorLogs: many(behaviorLogs),
@@ -165,9 +182,9 @@ export const questionBankRelations = relations(
 );
 
 export const assessmentsRelations = relations(assessments, ({ one, many }) => ({
-	class: one(classes, {
-		fields: [assessments.classId],
-		references: [classes.id],
+	classSubject: one(classSubjects, {
+		fields: [assessments.classSubjectId],
+		references: [classSubjects.id],
 	}),
 	parentAssessment: one(assessments, {
 		fields: [assessments.parentAssessmentId],
@@ -210,9 +227,9 @@ export const studentSubmissionsRelations = relations(
 );
 
 export const termGradesRelations = relations(termGrades, ({ one }) => ({
-	class: one(classes, {
-		fields: [termGrades.classId],
-		references: [classes.id],
+	classSubject: one(classSubjects, {
+		fields: [termGrades.classSubjectId],
+		references: [classSubjects.id],
 	}),
 	student: one(students, {
 		fields: [termGrades.studentId],

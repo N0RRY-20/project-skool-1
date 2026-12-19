@@ -11,7 +11,7 @@ import {
 	text,
 } from "drizzle-orm/pg-core";
 import type { AssessmentRubric } from "../../types/db-json";
-import { classes } from "./classes";
+import { classSubjects } from "./class-subjects";
 import { idColumn, timestamps } from "./common";
 import { assessmentStatusEnum, assessmentTypeEnum } from "./enums";
 
@@ -19,8 +19,8 @@ export const assessments = pgTable(
 	"assessments",
 	{
 		id: idColumn(),
-		classId: bigint("class_id", { mode: "number" })
-			.references(() => classes.id, { onDelete: "cascade" })
+		classSubjectId: bigint("class_subject_id", { mode: "number" })
+			.references(() => classSubjects.id, { onDelete: "cascade" })
 			.notNull(),
 		title: text("title").notNull(),
 		type: assessmentTypeEnum("type").notNull(),
@@ -36,7 +36,10 @@ export const assessments = pgTable(
 		...timestamps,
 	},
 	(table) => [
-		index("assessments_class_type_idx").on(table.classId, table.type),
+		index("assessments_class_subject_type_idx").on(
+			table.classSubjectId,
+			table.type,
+		),
 		index("assessments_parent_id_idx").on(table.parentAssessmentId),
 		check(
 			"assessments_sequence_no_positive",

@@ -11,6 +11,7 @@ import {
 	timestamp,
 } from "drizzle-orm/pg-core";
 import type { TranscriptSegment } from "../../types/db-json";
+import { classSubjects } from "./class-subjects";
 import { classes } from "./classes";
 import { idColumn, timestamps } from "./common";
 import { teachingSessionStatusEnum } from "./enums";
@@ -21,6 +22,10 @@ export const teachingSessions = pgTable(
 		id: idColumn(),
 		classId: bigint("class_id", { mode: "number" }).references(
 			() => classes.id,
+			{ onDelete: "set null" },
+		),
+		classSubjectId: bigint("class_subject_id", { mode: "number" }).references(
+			() => classSubjects.id,
 			{ onDelete: "set null" },
 		),
 		sessionDate: date("session_date").notNull(),
@@ -40,6 +45,7 @@ export const teachingSessions = pgTable(
 			table.classId,
 			table.sessionDate,
 		),
+		index("teaching_sessions_class_subject_idx").on(table.classSubjectId),
 		index("teaching_sessions_status_created_idx").on(
 			table.status,
 			table.createdAt,
