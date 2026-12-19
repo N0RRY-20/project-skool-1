@@ -80,6 +80,12 @@ export const classSubjectFormSchema = z.object({
 		.number({ error: "Mata pelajaran tidak valid." })
 		.int()
 		.positive("Pilih mata pelajaran terlebih dahulu."),
+	teacherId: z
+		.string()
+		.trim()
+		.min(1, "Pilihan guru pengampu tidak valid.")
+		.nullable()
+		.optional(),
 	defaultSheetTab: z
 		.string()
 		.trim()
@@ -90,6 +96,12 @@ export const classSubjectFormSchema = z.object({
 
 export const classSubjectUpdateSchema = z.object({
 	id: z.number().int().positive("ID mapel kelas tidak valid."),
+	teacherId: z
+		.string()
+		.trim()
+		.min(1, "Pilihan guru pengampu tidak valid.")
+		.nullable()
+		.optional(),
 	defaultSheetTab: z
 		.string()
 		.trim()

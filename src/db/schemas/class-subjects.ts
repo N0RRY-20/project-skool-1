@@ -7,6 +7,7 @@ import {
 	unique,
 } from "drizzle-orm/pg-core";
 import type { GradingConfig } from "../../types/db-json";
+import { user } from "./auth";
 import { classes } from "./classes";
 import { idColumn, timestamps } from "./common";
 import { subjects } from "./subjects";
@@ -21,6 +22,9 @@ export const classSubjects = pgTable(
 		subjectId: bigint("subject_id", { mode: "number" })
 			.references(() => subjects.id, { onDelete: "restrict" })
 			.notNull(),
+		teacherId: text("teacher_id").references(() => user.id, {
+			onDelete: "set null",
+		}),
 		defaultSheetTab: text("default_sheet_tab"),
 		gradingConfigJson: jsonb("grading_config_json")
 			.$type<GradingConfig>()
@@ -38,5 +42,6 @@ export const classSubjects = pgTable(
 			table.subjectId,
 		),
 		index("class_subjects_subject_id_idx").on(table.subjectId),
+		index("class_subjects_teacher_id_idx").on(table.teacherId),
 	],
 );

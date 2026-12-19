@@ -8,24 +8,28 @@ import {
 } from "@tanstack/react-router";
 import {
 	ArrowLeft,
-	BookOpen,
+	CalendarDays,
 	CalendarRange,
 	CheckCircle2,
-	GraduationCap,
+	ClipboardList,
 	LayoutDashboard,
 	LogOut,
 	Mic,
 	ShieldCheck,
-	Users,
+	UserRound,
 } from "lucide-react";
 import { useState } from "react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
 import { signOut } from "#/lib/auth-client";
-import { isAdminRole } from "#/lib/auth-role";
-import { getActiveAcademicTermFn } from "#/utils/academic-terms.functions";
+import {
+	canAccessTeacherArea,
+	formatRoleBadgeLabel,
+	isAdminRole,
+} from "#/lib/auth-role";
+import { getActiveAcademicTermForStaffFn } from "#/utils/academic-terms.functions";
 import { getSessionFn } from "#/utils/auth.functions";
 
-export const Route = createFileRoute("/_user")({
+export const Route = createFileRoute("/guru")({
 	beforeLoad: async ({ location }) => {
 		const session = await getSessionFn();
 
@@ -38,22 +42,22 @@ export const Route = createFileRoute("/_user")({
 			});
 		}
 
-		if (!isAdminRole(session.user.role)) {
+		if (session.user.banned || !canAccessTeacherArea(session.user.role)) {
 			throw redirect({
 				to: "/login",
 				search: {
-					reason: "admin-only",
+					reason: "staff-only",
 				},
 			});
 		}
 
 		return { session };
 	},
-	loader: () => getActiveAcademicTermFn(),
+	loader: () => getActiveAcademicTermForStaffFn(),
 	head: () => ({
 		meta: [
 			{
-				title: "Area Admin — Asisten Guru",
+				title: "Area Guru — Asisten Guru",
 			},
 		],
 	}),
@@ -62,43 +66,35 @@ export const Route = createFileRoute("/_user")({
 			<RouteErrorFallback error={error} reset={reset} />
 		</div>
 	),
-	component: UserLayout,
+	component: GuruLayout,
 });
 
-const NAV_ITEMS = [
+const GURU_NAV_ITEMS = [
 	{
-		to: "/dashboard",
-		label: "Dashboard",
+		to: "/guru/dashboard",
+		label: "Dashboard Guru",
 		icon: LayoutDashboard,
 	},
 	{
-		to: "/terms",
-		label: "Tahun Ajaran & KKM",
-		icon: CalendarRange,
+		to: "/guru/schedules",
+		label: "Jadwal Mengajar",
+		icon: CalendarDays,
 	},
 	{
-		to: "/subjects",
-		label: "Mata Pelajaran",
-		icon: BookOpen,
-	},
-	{
-		to: "/classes",
-		label: "Manajemen Kelas",
-		icon: GraduationCap,
-	},
-	{
-		to: "/students",
-		label: "Data Santri",
-		icon: Users,
+		to: "/guru/sessions",
+		label: "Pertemuan Mengajar",
+		icon: ClipboardList,
 	},
 ] as const;
 
-function UserLayout() {
+function GuruLayout() {
 	const { activeTerm } = Route.useLoaderData();
 	const { session } = Route.useRouteContext();
 	const router = useRouter();
 	const navigate = useNavigate();
 	const [isSigningOut, setIsSigningOut] = useState(false);
+
+	const userIsAdmin = isAdminRole(session.user.role);
 
 	async function handleSignOut() {
 		setIsSigningOut(true);
@@ -125,47 +121,50 @@ function UserLayout() {
 						</Link>
 
 						<div className="flex items-center gap-2">
-							<span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--lagoon-deep)] text-white">
+							<span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--palm)] text-white">
 								<Mic className="h-4 w-4 text-white" />
 							</span>
 							<div className="leading-tight">
 								<p className="text-sm font-bold text-[var(--sea-ink)]">
-									Area Admin
+									Area Guru
 								</p>
 								<p className="text-[11px] text-[var(--sea-ink-soft)]">
-									Fondasi Akademik Sekolah
+									Jadwal &amp; Kelas Mengajar
 								</p>
 							</div>
 						</div>
 					</div>
 
 					<div className="flex items-center gap-2.5">
-						<Link
-							to="/terms"
-							className="hidden sm:inline-flex items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--sea-ink)] no-underline hover:bg-[var(--link-bg-hover)]"
-						>
-							{activeTerm ? (
-								<>
-									<CheckCircle2 className="h-3.5 w-3.5 text-[var(--palm)]" />
-									<span className="text-[var(--sea-ink)]">
-										{activeTerm.name} &bull; KKM {activeTerm.kkmDefault}
-									</span>
-								</>
-							) : (
-								<>
-									<CalendarRange className="h-3.5 w-3.5 text-amber-600" />
-									<span className="text-amber-800">
-										Belum ada semester aktif
-									</span>
-								</>
-							)}
-						</Link>
+						{activeTerm ? (
+							<div className="hidden lg:inline-flex items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--sea-ink)]">
+								<CheckCircle2 className="h-3.5 w-3.5 text-[var(--palm)]" />
+								<span>
+									{activeTerm.name} &bull; KKM {activeTerm.kkmDefault}
+								</span>
+							</div>
+						) : (
+							<div className="hidden lg:inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-800">
+								<CalendarRange className="h-3.5 w-3.5" />
+								<span>Belum ada semester aktif</span>
+							</div>
+						)}
+
+						{userIsAdmin ? (
+							<Link
+								to="/admin/dashboard"
+								className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--lagoon-deep)] no-underline hover:bg-[var(--link-bg-hover)]"
+							>
+								<ShieldCheck className="h-3.5 w-3.5" />
+								<span>Area Admin</span>
+							</Link>
+						) : null}
 
 						<div className="flex items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--sea-ink)]">
-							<ShieldCheck className="h-3.5 w-3.5 text-[var(--palm)]" />
+							<UserRound className="h-3.5 w-3.5 text-[var(--palm)]" />
 							<span className="max-w-36 truncate">{session.user.name}</span>
 							<span className="rounded-full bg-[var(--palm)]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--palm)]">
-								Admin
+								{formatRoleBadgeLabel(session.user.role)}
 							</span>
 						</div>
 
@@ -184,22 +183,22 @@ function UserLayout() {
 
 			<div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
 				<aside
-					aria-label="Navigasi Area Admin"
+					aria-label="Navigasi Area Guru"
 					className="w-full shrink-0 lg:w-64"
 				>
 					<div className="island-shell rounded-2xl p-4 space-y-4">
 						<div className="px-2">
-							<p className="island-kicker">Navigasi Admin</p>
+							<p className="island-kicker">Navigasi Guru</p>
 						</div>
 
 						<nav className="flex flex-row gap-2 overflow-x-auto lg:flex-col">
-							{NAV_ITEMS.map((item) => {
+							{GURU_NAV_ITEMS.map((item) => {
 								const Icon = item.icon;
 								return (
 									<Link
 										key={item.to}
 										to={item.to}
-										activeOptions={{ exact: item.to !== "/classes" }}
+										activeOptions={{ exact: item.to !== "/guru/sessions" }}
 										activeProps={{
 											className:
 												"bg-[var(--lagoon-deep)] !text-white shadow-sm",
@@ -229,6 +228,18 @@ function UserLayout() {
 							})}
 						</nav>
 
+						{userIsAdmin ? (
+							<div className="rounded-xl border border-[var(--line)] bg-[var(--chip-bg)] p-3 text-xs sm:hidden">
+								<Link
+									to="/admin/dashboard"
+									className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 font-semibold text-[var(--lagoon-deep)] no-underline border border-[var(--line)]"
+								>
+									<ShieldCheck className="h-3.5 w-3.5" />
+									<span>Buka Area Admin</span>
+								</Link>
+							</div>
+						) : null}
+
 						<div className="rounded-xl border border-[var(--line)] bg-[var(--chip-bg)] p-3 space-y-1.5 text-xs">
 							<p className="font-bold text-[var(--sea-ink)]">
 								Semester Berjalan
@@ -242,11 +253,7 @@ function UserLayout() {
 								</div>
 							) : (
 								<p className="text-[var(--sea-ink-soft)]">
-									Atur tahun ajaran dan semester aktif di menu{" "}
-									<Link to="/terms" className="font-semibold underline">
-										Tahun Ajaran &amp; KKM
-									</Link>
-									.
+									Menunggu Admin mengaktifkan semester berjalan.
 								</p>
 							)}
 						</div>

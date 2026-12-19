@@ -8,6 +8,7 @@ import { auditLogs } from "./audit-logs";
 import { account, session, user } from "./auth";
 import { behaviorLogs } from "./behavior-logs";
 import { classEnrollments } from "./class-enrollments";
+import { classSchedules } from "./class-schedules";
 import { classSubjects } from "./class-subjects";
 import { classes } from "./classes";
 import { lessonTopics } from "./lesson-topics";
@@ -22,6 +23,9 @@ import { voiceInteractions } from "./voice-interactions";
 export const userRelations = relations(user, ({ many }) => ({
 	sessions: many(session),
 	accounts: many(account),
+	assignedClassSubjects: many(classSubjects),
+	overrideSchedules: many(classSchedules),
+	teachingSessions: many(teachingSessions),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
@@ -72,9 +76,29 @@ export const classSubjectsRelations = relations(
 			fields: [classSubjects.subjectId],
 			references: [subjects.id],
 		}),
+		teacher: one(user, {
+			fields: [classSubjects.teacherId],
+			references: [user.id],
+		}),
+		schedules: many(classSchedules),
 		teachingSessions: many(teachingSessions),
 		assessments: many(assessments),
 		termGrades: many(termGrades),
+	}),
+);
+
+export const classSchedulesRelations = relations(
+	classSchedules,
+	({ one, many }) => ({
+		classSubject: one(classSubjects, {
+			fields: [classSchedules.classSubjectId],
+			references: [classSubjects.id],
+		}),
+		teacher: one(user, {
+			fields: [classSchedules.teacherId],
+			references: [user.id],
+		}),
+		teachingSessions: many(teachingSessions),
 	}),
 );
 
@@ -110,6 +134,14 @@ export const teachingSessionsRelations = relations(
 		classSubject: one(classSubjects, {
 			fields: [teachingSessions.classSubjectId],
 			references: [classSubjects.id],
+		}),
+		teacher: one(user, {
+			fields: [teachingSessions.teacherId],
+			references: [user.id],
+		}),
+		schedule: one(classSchedules, {
+			fields: [teachingSessions.scheduleId],
+			references: [classSchedules.id],
 		}),
 		attendanceRecords: many(attendanceRecords),
 		behaviorLogs: many(behaviorLogs),

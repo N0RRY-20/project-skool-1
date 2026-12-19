@@ -2,13 +2,21 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
 	ArrowRight,
 	BookOpenCheck,
+	CalendarDays,
 	ClipboardCheck,
 	LayoutDashboard,
+	LogIn,
 	Mic,
 	ShieldCheck,
 } from "lucide-react";
+import { isAdminRole, isTeacherRole } from "#/lib/auth-role";
+import { getSessionFn } from "#/utils/auth.functions";
 
 export const Route = createFileRoute("/")({
+	beforeLoad: async () => {
+		const session = await getSessionFn();
+		return { session };
+	},
 	head: () => ({
 		meta: [
 			{
@@ -41,6 +49,13 @@ const HIGHLIGHTS = [
 ] as const;
 
 function HomePage() {
+	const { session } = Route.useRouteContext();
+	const user = session?.user && !session.user.banned ? session.user : null;
+	const userIsAdmin = user ? isAdminRole(user.role) : false;
+	const userIsTeacherOnly = user
+		? !userIsAdmin && isTeacherRole(user.role)
+		: false;
+
 	return (
 		<div className="min-h-screen flex flex-col">
 			<header className="border-b border-[var(--line)] bg-[var(--header-bg)] backdrop-blur-md sticky top-0 z-20">
@@ -57,14 +72,41 @@ function HomePage() {
 						</span>
 					</Link>
 
-					<nav className="flex items-center gap-4 text-sm font-semibold">
-						<Link
-							to="/dashboard"
-							className="inline-flex items-center gap-2 rounded-xl bg-[var(--lagoon-deep)] px-4 py-2 text-sm font-semibold !text-white no-underline shadow-sm hover:bg-[#246f76]"
-						>
-							<LayoutDashboard className="h-4 w-4 text-white" />
-							<span className="text-white">Dashboard</span>
-						</Link>
+					<nav className="flex items-center gap-2.5 text-sm font-semibold">
+						{userIsAdmin ? (
+							<>
+								<Link
+									to="/guru/dashboard"
+									className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--chip-bg)] px-4 py-2 text-sm font-semibold text-[var(--sea-ink)] no-underline hover:bg-[var(--link-bg-hover)]"
+								>
+									<CalendarDays className="h-4 w-4 text-[var(--lagoon-deep)]" />
+									<span>Area Guru</span>
+								</Link>
+								<Link
+									to="/admin/dashboard"
+									className="inline-flex items-center gap-2 rounded-xl bg-[var(--lagoon-deep)] px-4 py-2 text-sm font-semibold !text-white no-underline shadow-sm hover:bg-[#246f76]"
+								>
+									<LayoutDashboard className="h-4 w-4 text-white" />
+									<span className="text-white">Area Admin</span>
+								</Link>
+							</>
+						) : userIsTeacherOnly ? (
+							<Link
+								to="/guru/dashboard"
+								className="inline-flex items-center gap-2 rounded-xl bg-[var(--lagoon-deep)] px-4 py-2 text-sm font-semibold !text-white no-underline shadow-sm hover:bg-[#246f76]"
+							>
+								<CalendarDays className="h-4 w-4 text-white" />
+								<span className="text-white">Area Guru</span>
+							</Link>
+						) : (
+							<Link
+								to="/login"
+								className="inline-flex items-center gap-2 rounded-xl bg-[var(--lagoon-deep)] px-4 py-2 text-sm font-semibold !text-white no-underline shadow-sm hover:bg-[#246f76]"
+							>
+								<LogIn className="h-4 w-4 text-white" />
+								<span className="text-white">Masuk</span>
+							</Link>
+						)}
 					</nav>
 				</div>
 			</header>
@@ -82,20 +124,47 @@ function HomePage() {
 						</h1>
 
 						<p className="text-base sm:text-lg leading-relaxed text-[var(--sea-ink-soft)]">
-							Fokus mengajar dan membina adab santri di kelas. Biarkan asisten
-							membantu merangkum absensi, catatan akhlak, materi pelajaran,
-							hingga persiapan evaluasi secara terstruktur dan tetap dalam
-							kendali persetujuan Anda.
+							Fokus mengajar dan membina adab santri di kelas. Kelola fondasi
+							akademik, jadwal mengajar anti-bentrok, absensi, hingga persiapan
+							evaluasi secara terstruktur dan terpisah rapi antara Area Admin
+							dan Area Guru.
 						</p>
 
 						<div className="pt-2 flex flex-wrap items-center gap-3">
-							<Link
-								to="/dashboard"
-								className="inline-flex items-center gap-2.5 rounded-2xl bg-[var(--lagoon-deep)] px-6 py-3.5 text-sm sm:text-base font-semibold !text-white no-underline shadow-md hover:bg-[#246f76] hover:-translate-y-0.5"
-							>
-								<span className="text-white">Masuk ke Dashboard</span>
-								<ArrowRight className="h-4 w-4 text-white" />
-							</Link>
+							{userIsAdmin ? (
+								<>
+									<Link
+										to="/admin/dashboard"
+										className="inline-flex items-center gap-2.5 rounded-2xl bg-[var(--lagoon-deep)] px-6 py-3.5 text-sm sm:text-base font-semibold !text-white no-underline shadow-md hover:bg-[#246f76] hover:-translate-y-0.5"
+									>
+										<span className="text-white">Masuk ke Area Admin</span>
+										<ArrowRight className="h-4 w-4 text-white" />
+									</Link>
+									<Link
+										to="/guru/dashboard"
+										className="inline-flex items-center gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--chip-bg)] px-6 py-3.5 text-sm sm:text-base font-semibold text-[var(--sea-ink)] no-underline hover:bg-[var(--link-bg-hover)]"
+									>
+										<CalendarDays className="h-4 w-4 text-[var(--lagoon-deep)]" />
+										<span>Buka Area Guru</span>
+									</Link>
+								</>
+							) : userIsTeacherOnly ? (
+								<Link
+									to="/guru/dashboard"
+									className="inline-flex items-center gap-2.5 rounded-2xl bg-[var(--lagoon-deep)] px-6 py-3.5 text-sm sm:text-base font-semibold !text-white no-underline shadow-md hover:bg-[#246f76] hover:-translate-y-0.5"
+								>
+									<span className="text-white">Masuk ke Area Guru</span>
+									<ArrowRight className="h-4 w-4 text-white" />
+								</Link>
+							) : (
+								<Link
+									to="/login"
+									className="inline-flex items-center gap-2.5 rounded-2xl bg-[var(--lagoon-deep)] px-6 py-3.5 text-sm sm:text-base font-semibold !text-white no-underline shadow-md hover:bg-[#246f76] hover:-translate-y-0.5"
+								>
+									<span className="text-white">Masuk ke Aplikasi</span>
+									<ArrowRight className="h-4 w-4 text-white" />
+								</Link>
+							)}
 						</div>
 					</div>
 				</section>
@@ -126,12 +195,28 @@ function HomePage() {
 			<footer className="site-footer py-5">
 				<div className="page-wrap flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sea-ink-soft)]">
 					<span>Asisten Guru Berbasis Suara &bull; Pintu Masuk Aplikasi</span>
-					<Link
-						to="/dashboard"
-						className="font-semibold text-[var(--lagoon-deep)] hover:underline"
-					>
-						Buka /dashboard
-					</Link>
+					{userIsAdmin ? (
+						<Link
+							to="/admin/dashboard"
+							className="font-semibold text-[var(--lagoon-deep)] hover:underline"
+						>
+							Buka /admin/dashboard
+						</Link>
+					) : userIsTeacherOnly ? (
+						<Link
+							to="/guru/dashboard"
+							className="font-semibold text-[var(--lagoon-deep)] hover:underline"
+						>
+							Buka /guru/dashboard
+						</Link>
+					) : (
+						<Link
+							to="/login"
+							className="font-semibold text-[var(--lagoon-deep)] hover:underline"
+						>
+							Masuk /login
+						</Link>
+					)}
 				</div>
 			</footer>
 		</div>

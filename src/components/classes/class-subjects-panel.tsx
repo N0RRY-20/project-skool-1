@@ -2,19 +2,23 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
 	BookOpen,
+	CalendarDays,
 	CheckCircle2,
 	Pencil,
 	Plus,
 	SlidersHorizontal,
 	Trash2,
+	UserRound,
 	X,
 } from "lucide-react";
 import { useState } from "react";
 import { DEFAULT_GRADING_CONFIG, GRADE_COMPONENT_OPTIONS } from "#/constants";
+import { formatRoleBadgeLabel } from "#/lib/auth-role";
 import type {
 	ClassRoomWithDetails,
 	ClassSubjectWithDetails,
 	Subject,
+	TeacherOption,
 } from "#/types";
 import type { GradeComponentKey } from "#/types/db-json";
 import {
@@ -46,6 +50,7 @@ interface ClassSubjectsPanelProps {
 	classRoom: ClassRoomWithDetails;
 	assignedSubjects: ClassSubjectWithDetails[];
 	availableSubjects: Subject[];
+	availableTeachers: TeacherOption[];
 	onFeedback: (type: "error" | "success" | "clear", message?: string) => void;
 }
 
@@ -53,6 +58,7 @@ export function ClassSubjectsPanel({
 	classRoom,
 	assignedSubjects,
 	availableSubjects,
+	availableTeachers,
 	onFeedback,
 }: ClassSubjectsPanelProps) {
 	const router = useRouter();
@@ -68,6 +74,7 @@ export function ClassSubjectsPanel({
 	const [editingLink, setEditingLink] =
 		useState<ClassSubjectWithDetails | null>(null);
 	const [subjectIdInput, setSubjectIdInput] = useState(defaultSubjectId);
+	const [teacherIdInput, setTeacherIdInput] = useState("");
 	const [defaultSheetTab, setDefaultSheetTab] = useState("");
 	const [activeComponents, setActiveComponents] = useState<GradeComponentKey[]>(
 		DEFAULT_GRADING_CONFIG.activeComponents,
@@ -90,6 +97,7 @@ export function ClassSubjectsPanel({
 				? String(nextAvailableSubjects[0]?.id ?? "")
 				: "",
 		);
+		setTeacherIdInput("");
 		setDefaultSheetTab("");
 		setActiveComponents(DEFAULT_GRADING_CONFIG.activeComponents);
 		setDailyWeightInput("50");
@@ -105,6 +113,7 @@ export function ClassSubjectsPanel({
 
 		setEditingLink(item);
 		setSubjectIdInput(String(item.subjectId));
+		setTeacherIdInput(item.teacherId ?? "");
 		setDefaultSheetTab(item.defaultSheetTab ?? "");
 		setActiveComponents(sortComponentKeys(config.activeComponents));
 		setDailyWeightInput(String(dailyPercent));
@@ -174,9 +183,13 @@ export function ClassSubjectsPanel({
 			normalizeOver100,
 		};
 
+		const normalizedTeacherId =
+			teacherIdInput.trim().length > 0 ? teacherIdInput.trim() : null;
+
 		if (editingLink) {
 			const validation = classSubjectUpdateSchema.safeParse({
 				id: editingLink.id,
+				teacherId: normalizedTeacherId,
 				defaultSheetTab: trimmedSheetTab.length > 0 ? trimmedSheetTab : null,
 				gradingConfigJson,
 			});
@@ -224,6 +237,7 @@ export function ClassSubjectsPanel({
 		const validation = classSubjectFormSchema.safeParse({
 			classId: classRoom.id,
 			subjectId: parsedSubjectId,
+			teacherId: normalizedTeacherId,
 			defaultSheetTab: trimmedSheetTab.length > 0 ? trimmedSheetTab : null,
 			gradingConfigJson,
 		});
@@ -346,7 +360,7 @@ export function ClassSubjectsPanel({
 								kelas ini.
 							</p>
 							<Link
-								to="/subjects"
+								to="/admin/subjects"
 								className="inline-flex items-center rounded-xl bg-[var(--lagoon-deep)] px-3 py-1.5 font-semibold !text-white no-underline hover:bg-[#246f76]"
 							>
 								Tambah Mata Pelajaran &rarr;
@@ -360,7 +374,7 @@ export function ClassSubjectsPanel({
 								<strong>{classRoom.name}</strong>.
 							</p>
 							<Link
-								to="/subjects"
+								to="/admin/subjects"
 								className="inline-flex items-center font-semibold text-[var(--lagoon-deep)] hover:underline"
 							>
 								Kelola Master Mata Pelajaran &rarr;
@@ -394,6 +408,52 @@ export function ClassSubjectsPanel({
 								</select>
 							</div>
 						) : null}
+
+						<div className="space-y-1.5">
+							<label
+								htmlFor="class-subject-teacher"
+								className="block text-sm font-semibold text-[var(--sea-ink)]"
+							>
+								Guru Pengampu Utama{" "}
+								<span className="font-normal text-xs text-[var(--sea-ink-soft)]">
+									(Opsional)
+								</span>
+							</label>
+							<select
+								id="class-subject-teacher"
+								name="teacherId"
+								value={teacherIdInput}
+								onChange={(e) => setTeacherIdInput(e.target.value)}
+								className="w-full rounded-xl border border-[var(--line)] bg-white/90 px-3.5 py-2.5 text-sm text-[var(--sea-ink)] focus:border-[var(--lagoon-deep)] focus:outline-none focus:ring-2 focus:ring-[var(--lagoon)]/30"
+							>
+								<option value="">— Belum ditentukan —</option>
+								{editingLink?.teacherId &&
+								!availableTeachers.some(
+									(teacher) => teacher.id === editingLink.teacherId,
+								) ? (
+									<option value={editingLink.teacherId}>
+										{editingLink.teacherName ?? "Pengampu saat ini"} (Nonaktif)
+									</option>
+								) : null}
+								{availableTeachers.map((teacher) => (
+									<option key={teacher.id} value={teacher.id}>
+										{teacher.name} ({formatRoleBadgeLabel(teacher.role)})
+									</option>
+								))}
+							</select>
+							<p className="text-xs text-[var(--sea-ink-soft)]">
+								Menjadi pengampu bawaan di seluruh slot jadwal mapel ini. Jika
+								ada guru pengganti, dapat diatur per slot di menu{" "}
+								<Link
+									to="/admin/schedules"
+									search={{ classId: classRoom.id, termId: classRoom.termId }}
+									className="font-semibold text-[var(--lagoon-deep)] hover:underline"
+								>
+									Jadwal Mapel
+								</Link>
+								.
+							</p>
+						</div>
 
 						<div className="space-y-1.5">
 							<label
@@ -619,7 +679,10 @@ export function ClassSubjectsPanel({
 							const isEditingRow = editingLink?.id === item.id;
 							const isConfirmingDelete = confirmDeleteId === item.id;
 							const isInUse =
-								item.assessmentCount + item.termGradeCount + item.sessionCount >
+								item.assessmentCount +
+									item.termGradeCount +
+									item.sessionCount +
+									item.scheduleCount >
 								0;
 
 							const config = item.gradingConfigJson;
@@ -652,6 +715,31 @@ export function ClassSubjectsPanel({
 														Tab: {item.defaultSheetTab}
 													</span>
 												) : null}
+											</div>
+
+											<div className="flex flex-wrap items-center gap-2 text-xs">
+												{item.teacherName ? (
+													<span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--chip-line)] bg-white px-2.5 py-0.5 font-semibold text-[var(--lagoon-deep)]">
+														<UserRound className="h-3.5 w-3.5" />
+														<span>Pengampu: {item.teacherName}</span>
+													</span>
+												) : (
+													<span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800">
+														<UserRound className="h-3.5 w-3.5" />
+														<span>Belum ada pengampu</span>
+													</span>
+												)}
+												<Link
+													to="/admin/schedules"
+													search={{
+														classId: classRoom.id,
+														termId: classRoom.termId,
+													}}
+													className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5 font-semibold text-[var(--sea-ink)] no-underline hover:bg-[var(--link-bg-hover)]"
+												>
+													<CalendarDays className="h-3 w-3 text-[var(--lagoon-deep)]" />
+													<span>Jadwal: {item.scheduleCount} slot</span>
+												</Link>
 											</div>
 
 											<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--sea-ink-soft)]">
@@ -741,7 +829,7 @@ export function ClassSubjectsPanel({
 													disabled={isBusy || isInUse}
 													title={
 														isInUse
-															? "Tidak dapat dilepas karena sudah memiliki data ujian, nilai rapor, atau pertemuan."
+															? "Tidak dapat dilepas karena sudah memiliki jadwal pelajaran, data ujian, nilai rapor, atau pertemuan."
 															: "Lepas mata pelajaran dari kelas ini"
 													}
 													onClick={() => setConfirmDeleteId(item.id)}

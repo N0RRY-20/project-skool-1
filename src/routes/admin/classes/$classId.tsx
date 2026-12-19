@@ -3,6 +3,7 @@ import {
 	AlertCircle,
 	ArrowLeft,
 	BookOpen,
+	CalendarDays,
 	CheckCircle2,
 	GraduationCap,
 	Users,
@@ -17,7 +18,7 @@ import { getClassDetailFn } from "#/utils/classes.functions";
 
 type DetailTab = "subjects" | "students";
 
-export const Route = createFileRoute("/_user/classes/$classId")({
+export const Route = createFileRoute("/admin/classes/$classId")({
 	validateSearch: (search: Record<string, unknown>): { tab?: DetailTab } => {
 		if (search.tab === "students" || search.tab === "subjects") {
 			return { tab: search.tab };
@@ -68,7 +69,7 @@ function ClassDetailPage() {
 					</p>
 				</div>
 				<Link
-					to="/classes"
+					to="/admin/classes"
 					className="inline-flex items-center gap-2 rounded-xl bg-[var(--lagoon-deep)] px-4 py-2 text-sm font-semibold !text-white no-underline hover:bg-[#246f76]"
 				>
 					<ArrowLeft className="h-4 w-4 text-white" />
@@ -102,6 +103,7 @@ function ClassDetailContent({
 		classRoom,
 		assignedSubjects,
 		availableSubjects,
+		availableTeachers,
 		enrolledStudents,
 		availableStudents,
 	} = detail;
@@ -129,7 +131,7 @@ function ClassDetailContent({
 			<section className="island-shell rounded-2xl p-6 sm:p-8 space-y-4">
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<Link
-						to="/classes"
+						to="/admin/classes"
 						className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--chip-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--sea-ink)] no-underline hover:bg-[var(--link-bg-hover)]"
 					>
 						<ArrowLeft className="h-3.5 w-3.5 text-[var(--lagoon-deep)]" />
@@ -138,9 +140,20 @@ function ClassDetailContent({
 						</span>
 					</Link>
 
-					<span className="inline-flex items-center rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1 text-xs font-semibold text-[var(--sea-ink-soft)]">
-						KKM Semester: {classRoom.termKkmDefault}
-					</span>
+					<div className="flex flex-wrap items-center gap-2">
+						<Link
+							to="/admin/schedules"
+							search={{ classId: classRoom.id, termId: classRoom.termId }}
+							className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--lagoon-deep)] no-underline hover:bg-[var(--link-bg-hover)]"
+						>
+							<CalendarDays className="h-3.5 w-3.5" />
+							<span>Kelola Jadwal Kelas</span>
+						</Link>
+
+						<span className="inline-flex items-center rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1 text-xs font-semibold text-[var(--sea-ink-soft)]">
+							KKM Semester: {classRoom.termKkmDefault}
+						</span>
+					</div>
 				</div>
 
 				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -170,8 +183,8 @@ function ClassDetailContent({
 						</div>
 
 						<p className="text-sm text-[var(--sea-ink-soft)] max-w-2xl">
-							Kelola mata pelajaran beserta aturan nilainya, serta susun daftar
-							santri anggota rombel kelas ini.
+							Kelola mata pelajaran, guru pengampu utama, aturan nilai, serta
+							daftar santri anggota rombel kelas ini.
 						</p>
 					</div>
 
@@ -274,6 +287,7 @@ function ClassDetailContent({
 					classRoom={classRoom}
 					assignedSubjects={assignedSubjects}
 					availableSubjects={availableSubjects}
+					availableTeachers={availableTeachers}
 					onFeedback={handleFeedback}
 				/>
 			) : (

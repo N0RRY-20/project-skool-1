@@ -1,11 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
-import type {
-	AcademicTerm,
-	AcademicTermWithStats,
-	ActionResult,
-	ActiveAcademicTermSummary,
-} from "#/types";
 import {
 	activateAcademicTermRecord,
 	createAcademicTermRecord,
@@ -14,7 +7,18 @@ import {
 	listAcademicTermsWithStats,
 	resolveAcademicTermConstraintError,
 	updateAcademicTermRecord,
-} from "#/utils/academic-terms.server";
+} from "#/db/repositories/academic-terms.repository.server";
+import {
+	loggingMiddleware,
+	requireAdminMiddleware,
+	requireTeacherOrAdminMiddleware,
+} from "#/middlewares";
+import type {
+	AcademicTerm,
+	AcademicTermWithStats,
+	ActionResult,
+	ActiveAcademicTermSummary,
+} from "#/types";
 import { handleServerError } from "#/utils/server-error.server";
 import {
 	academicTermFormSchema,
@@ -51,6 +55,20 @@ export const getActiveAcademicTermFn = createServerFn({ method: "GET" })
 		} catch (error) {
 			handleServerError(
 				"academicTerms:getActiveAcademicTermFn",
+				error,
+				ACADEMIC_TERMS_LOAD_ERROR,
+			);
+		}
+	});
+
+export const getActiveAcademicTermForStaffFn = createServerFn({ method: "GET" })
+	.middleware([loggingMiddleware, requireTeacherOrAdminMiddleware])
+	.handler(async (): Promise<ActiveAcademicTermSummary> => {
+		try {
+			return await getActiveAcademicTermSummary();
+		} catch (error) {
+			handleServerError(
+				"academicTerms:getActiveAcademicTermForStaffFn",
 				error,
 				ACADEMIC_TERMS_LOAD_ERROR,
 			);

@@ -24,7 +24,7 @@ import {
 import { getErrorMessage } from "#/utils/error";
 import { classFormSchema } from "#/validation";
 
-export const Route = createFileRoute("/_user/classes/")({
+export const Route = createFileRoute("/admin/classes/")({
 	loader: () => getClassesOverviewFn(),
 	head: () => ({
 		meta: [
@@ -83,8 +83,10 @@ function ClassesPage() {
 			if (!keyword) {
 				return true;
 			}
-			const hasMatchingSubject = item.assignedSubjects.some((subject) =>
-				subject.subjectName.toLowerCase().includes(keyword),
+			const hasMatchingSubject = item.assignedSubjects.some(
+				(subject) =>
+					subject.subjectName.toLowerCase().includes(keyword) ||
+					(subject.teacherName?.toLowerCase().includes(keyword) ?? false),
 			);
 			return (
 				item.name.toLowerCase().includes(keyword) ||
@@ -170,7 +172,7 @@ function ClassesPage() {
 			setSuccessMessage(
 				wasEditing
 					? `Data kelas "${result.data.name}" berhasil diperbarui.`
-					: `Kelas "${result.data.name}" berhasil ditambahkan. Klik "Mapel & Santri" untuk menghubungkan mata pelajaran dan anggota kelas.`,
+					: `Kelas "${result.data.name}" berhasil ditambahkan. Klik "Mapel & Santri" untuk menghubungkan mata pelajaran, guru pengampu, dan anggota kelas.`,
 			);
 		} catch (error) {
 			setErrorMessage(
@@ -229,8 +231,8 @@ function ClassesPage() {
 							<strong className="text-[var(--sea-ink)]">
 								Mapel &amp; Santri
 							</strong>{" "}
-							pada masing-masing kelas untuk menyambungkan mata pelajaran serta
-							mendaftarkan santri anggotanya.
+							pada masing-masing kelas untuk menyambungkan mata pelajaran, guru
+							pengampu, serta mendaftarkan santri anggotanya.
 						</p>
 					</div>
 
@@ -329,7 +331,7 @@ function ClassesPage() {
 								ajaran.
 							</p>
 							<Link
-								to="/terms"
+								to="/admin/terms"
 								className="inline-flex items-center rounded-xl bg-[var(--lagoon-deep)] px-3 py-1.5 font-semibold !text-white no-underline hover:bg-[#246f76]"
 							>
 								Tambah Tahun Ajaran &rarr;
@@ -476,7 +478,7 @@ function ClassesPage() {
 										type="search"
 										value={searchQuery}
 										onChange={(e) => setSearchQuery(e.target.value)}
-										placeholder="Cari kelas, mapel, atau tab..."
+										placeholder="Cari kelas, mapel, atau guru..."
 										aria-label="Cari kelas"
 										className="w-full rounded-xl border border-[var(--line)] bg-white/90 py-2 pl-9 pr-3 text-xs text-[var(--sea-ink)] placeholder:text-[var(--sea-ink-soft)]/60 focus:border-[var(--lagoon-deep)] focus:outline-none focus:ring-2 focus:ring-[var(--lagoon)]/30"
 									/>
@@ -588,7 +590,12 @@ function ClassesPage() {
 																className="inline-flex items-center gap-1 rounded-lg border border-[var(--chip-line)] bg-[var(--chip-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--lagoon-deep)]"
 															>
 																<BookOpen className="h-3 w-3" />
-																{subject.subjectName}
+																<span>{subject.subjectName}</span>
+																{subject.teacherName ? (
+																	<span className="font-normal text-[var(--sea-ink-soft)]">
+																		&bull; {subject.teacherName}
+																	</span>
+																) : null}
 															</span>
 														))
 													) : (
@@ -622,7 +629,7 @@ function ClassesPage() {
 
 											<div className="flex flex-wrap items-center gap-2 shrink-0">
 												<Link
-													to="/classes/$classId"
+													to="/admin/classes/$classId"
 													params={{ classId: String(item.id) }}
 													className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--lagoon-deep)] px-3 py-1.5 text-xs font-semibold !text-white no-underline hover:bg-[#246f76]"
 												>

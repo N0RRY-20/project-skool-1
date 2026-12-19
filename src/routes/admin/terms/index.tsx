@@ -25,7 +25,7 @@ import {
 import { getErrorMessage } from "#/utils/error";
 import { academicTermFormSchema } from "#/validation";
 
-export const Route = createFileRoute("/_user/terms/")({
+export const Route = createFileRoute("/admin/terms/")({
 	loader: () => listAcademicTermsFn(),
 	head: () => ({
 		meta: [

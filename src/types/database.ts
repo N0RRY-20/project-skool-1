@@ -9,6 +9,7 @@ import type {
 	behaviorLogs,
 	classEnrollments,
 	classes,
+	classSchedules,
 	classSubjects,
 	lessonTopics,
 	questionBank,
@@ -53,10 +54,43 @@ export type NewClassRoom = typeof classes.$inferInsert;
 export type ClassSubject = typeof classSubjects.$inferSelect;
 export type NewClassSubject = typeof classSubjects.$inferInsert;
 
+export type ClassSchedule = typeof classSchedules.$inferSelect;
+export type NewClassSchedule = typeof classSchedules.$inferInsert;
+
+export interface TeacherOption {
+	id: string;
+	name: string;
+	email: string;
+	role: string | null;
+}
+
+export interface TeacherAccountWithStats {
+	id: string;
+	name: string;
+	email: string;
+	role: string | null;
+	banned: boolean;
+	banReason: string | null;
+	createdAt: Date;
+	updatedAt: Date;
+	assignedSubjectCount: number;
+	overrideScheduleCount: number;
+	effectiveScheduleCount: number;
+}
+
+export interface TeachersSummaryStats {
+	totalAccounts: number;
+	activeTeachers: number;
+	inactiveAccounts: number;
+	adminAccounts: number;
+}
+
 export interface ClassAssignedSubjectSummary {
 	id: number;
 	subjectId: number;
 	subjectName: string;
+	teacherId: string | null;
+	teacherName: string | null;
 }
 
 export interface ClassRoomWithDetails extends ClassRoom {
@@ -77,9 +111,227 @@ export interface ClassesOverviewData {
 
 export interface ClassSubjectWithDetails extends ClassSubject {
 	subjectName: string;
+	teacherId: string | null;
+	teacherName: string | null;
+	teacherEmail: string | null;
 	assessmentCount: number;
 	termGradeCount: number;
 	sessionCount: number;
+	scheduleCount: number;
+}
+
+export interface ClassScheduleWithDetails {
+	id: number;
+	classSubjectId: number;
+	classId: number;
+	className: string;
+	gradeLevel: number;
+	termId: number;
+	termName: string;
+	termIsActive: boolean;
+	subjectId: number;
+	subjectName: string;
+	defaultTeacherId: string | null;
+	defaultTeacherName: string | null;
+	overrideTeacherId: string | null;
+	overrideTeacherName: string | null;
+	effectiveTeacherId: string | null;
+	effectiveTeacherName: string | null;
+	isTeacherOverride: boolean;
+	dayOfWeek: number;
+	periodNumber: number | null;
+	startTime: string | null;
+	endTime: string | null;
+	room: string | null;
+	notes: string | null;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+export interface ScheduleClassSubjectOption {
+	id: number;
+	classId: number;
+	className: string;
+	gradeLevel: number;
+	termId: number;
+	termName: string;
+	termIsActive: boolean;
+	subjectId: number;
+	subjectName: string;
+	teacherId: string | null;
+	teacherName: string | null;
+}
+
+export interface AdminSchedulesOverviewData {
+	schedules: ClassScheduleWithDetails[];
+	terms: AcademicTerm[];
+	activeTerm: AcademicTerm | null;
+	classes: Array<{
+		id: number;
+		termId: number;
+		name: string;
+		gradeLevel: number;
+		termName: string;
+		termIsActive: boolean;
+	}>;
+	classSubjects: ScheduleClassSubjectOption[];
+	teachers: TeacherOption[];
+}
+
+export interface TeacherAssignedClassSubject {
+	id: number;
+	classId: number;
+	className: string;
+	gradeLevel: number;
+	termId: number;
+	termName: string;
+	termIsActive: boolean;
+	subjectId: number;
+	subjectName: string;
+	enrollmentCount: number;
+	scheduleCount: number;
+}
+
+export interface TeacherScheduleItem extends ClassScheduleWithDetails {
+	enrollmentCount: number;
+}
+
+export interface TeacherWorkspaceData {
+	activeTerm: AcademicTerm | null;
+	terms: AcademicTerm[];
+	assignedSubjects: TeacherAssignedClassSubject[];
+	schedules: TeacherScheduleItem[];
+	todaySessionByScheduleId: Record<
+		number,
+		{ id: number; status: TeachingSession["status"] }
+	>;
+	sessionSummary: {
+		totalSessions: number;
+		activeTermSessions: number;
+		draftSessions: number;
+	};
+}
+
+export interface SessionAttendanceSummary {
+	totalEnrolled: number;
+	present: number;
+	sick: number;
+	permission: number;
+	absent: number;
+	late: number;
+	unmentioned: number;
+}
+
+export interface TeachingSessionListItem {
+	id: number;
+	classId: number | null;
+	className: string;
+	gradeLevel: number;
+	termId: number;
+	termName: string;
+	termIsActive: boolean;
+	classSubjectId: number | null;
+	subjectId: number;
+	subjectName: string;
+	teacherId: string | null;
+	teacherName: string | null;
+	scheduleId: number | null;
+	scheduleLabel: string | null;
+	sessionDate: string;
+	meetingNo: number | null;
+	sessionNotes: string | null;
+	status: TeachingSession["status"];
+	approvedAt: Date | null;
+	createdAt: Date;
+	updatedAt: Date;
+	attendance: SessionAttendanceSummary;
+	behaviorPositiveCount: number;
+	behaviorNegativeCount: number;
+	behaviorNeutralCount: number;
+	topicCount: number;
+	topicTitles: string[];
+}
+
+export interface TeacherTodayScheduleWithSession extends TeacherScheduleItem {
+	todaySessionId: number | null;
+	todaySessionStatus: TeachingSession["status"] | null;
+}
+
+export interface TeacherSessionsOverviewData {
+	activeTerm: AcademicTerm | null;
+	terms: AcademicTerm[];
+	todayDate: string;
+	todayDayOfWeek: number;
+	todaySchedules: TeacherTodayScheduleWithSession[];
+	availableClassSubjects: ScheduleClassSubjectOption[];
+	sessions: TeachingSessionListItem[];
+}
+
+export interface SessionAttendanceRow {
+	studentId: number;
+	studentName: string;
+	studentGender: Student["gender"];
+	studentIsMaLoncatan: boolean;
+	rollNumber: number | null;
+	recordId: number | null;
+	status: AttendanceRecord["status"];
+	source: AttendanceRecord["source"];
+	isVerified: boolean;
+}
+
+export interface SessionBehaviorItem {
+	id: number;
+	sessionId: number | null;
+	classId: number;
+	studentId: number;
+	studentName: string;
+	rollNumber: number | null;
+	sentiment: BehaviorLog["sentiment"];
+	category: BehaviorLog["category"];
+	scoreDelta: number;
+	description: string;
+	source: BehaviorLog["source"];
+	isVerified: boolean;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+export interface SessionTopicItem {
+	id: number;
+	sessionId: number | null;
+	classId: number;
+	subjectId: number;
+	title: string;
+	description: string;
+	keyConceptsJson: LessonTopic["keyConceptsJson"];
+	examplesJson: LessonTopic["examplesJson"];
+	homeworkNote: string | null;
+	isVerified: boolean;
+	questionCount: number;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+export interface TeachingSessionDetailData {
+	session: TeachingSessionListItem;
+	canEdit: boolean;
+	attendanceRows: SessionAttendanceRow[];
+	behaviorLogs: SessionBehaviorItem[];
+	lessonTopics: SessionTopicItem[];
+}
+
+export interface AdminSessionsOverviewData {
+	activeTerm: AcademicTerm | null;
+	terms: AcademicTerm[];
+	classes: Array<{
+		id: number;
+		termId: number;
+		name: string;
+		termName: string;
+		termIsActive: boolean;
+	}>;
+	teachers: TeacherOption[];
+	sessions: TeachingSessionListItem[];
 }
 
 export interface ClassEnrollmentWithStudent extends ClassEnrollment {
@@ -93,6 +345,7 @@ export interface ClassDetailData {
 	classRoom: ClassRoomWithDetails;
 	assignedSubjects: ClassSubjectWithDetails[];
 	availableSubjects: Subject[];
+	availableTeachers: TeacherOption[];
 	enrolledStudents: ClassEnrollmentWithStudent[];
 	availableStudents: Student[];
 }

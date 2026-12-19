@@ -21,7 +21,10 @@ export const auth = betterAuth({
 		enabled: true,
 	},
 	plugins: [
-		admin(),
+		admin({
+			bannedUserMessage:
+				"Akun Anda sedang dinonaktifkan oleh Admin. Silakan hubungi pengelola sekolah.",
+		}),
 		// Wajib berada di urutan paling akhir untuk penanganan cookie TanStack Start.
 		tanstackStartCookies(),
 	],

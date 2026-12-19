@@ -1,5 +1,10 @@
 import { and, asc, count, desc, eq, max, sql } from "drizzle-orm";
 import { db } from "#/db/index.server";
+import { checkClassSubjectTeacherReassignmentConflict } from "#/db/repositories/schedules.repository.server";
+import {
+	listAssignableTeachers,
+	validateAssignableTeacherId,
+} from "#/db/repositories/teachers.repository.server";
 import {
 	academicTerms,
 	assessments,
@@ -7,6 +12,7 @@ import {
 	behaviorLogs,
 	classEnrollments,
 	classes,
+	classSchedules,
 	classSubjects,
 	lessonTopics,
 	studentSubmissions,
@@ -14,6 +20,7 @@ import {
 	subjects,
 	teachingSessions,
 	termGrades,
+	user,
 } from "#/db/schemas";
 import type {
 	ClassAssignedSubjectSummary,
@@ -66,7 +73,18 @@ function normalizeGradingConfig(
 	};
 }
 
+export class ClassDomainError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "ClassDomainError";
+	}
+}
+
 export function resolveClassConstraintError(error: unknown): string | null {
+	if (error instanceof ClassDomainError) {
+		return error.message;
+	}
+
 	const { code, constraint } = extractPgErrorInfo(error);
 
 	if (code === "23505" && constraint === "classes_term_name_unique") {
@@ -147,9 +165,12 @@ export async function listClassesWithDetails(): Promise<
 					classId: classSubjects.classId,
 					subjectId: classSubjects.subjectId,
 					subjectName: subjects.name,
+					teacherId: classSubjects.teacherId,
+					teacherName: user.name,
 				})
 				.from(classSubjects)
 				.innerJoin(subjects, eq(classSubjects.subjectId, subjects.id))
+				.leftJoin(user, eq(classSubjects.teacherId, user.id))
 				.orderBy(asc(subjects.name), asc(classSubjects.id)),
 			db
 				.select({
@@ -174,6 +195,8 @@ export async function listClassesWithDetails(): Promise<
 			id: row.id,
 			subjectId: row.subjectId,
 			subjectName: row.subjectName,
+			teacherId: row.teacherId,
+			teacherName: row.teacherName ?? null,
 		});
 		subjectsByClass.set(row.classId, list);
 	}
@@ -247,12 +270,14 @@ export async function getClassDetailData(
 	const [
 		assignedRows,
 		allSubjects,
+		availableTeachers,
 		enrolledRows,
 		allStudents,
 		classSessionCountRows,
 		assessmentCountRows,
 		gradeCountRows,
 		subjectSessionCountRows,
+		scheduleCountRows,
 		attendanceByStudentRows,
 		behaviorByStudentRows,
 		gradeByStudentRows,
@@ -263,6 +288,9 @@ export async function getClassDetailData(
 				id: classSubjects.id,
 				classId: classSubjects.classId,
 				subjectId: classSubjects.subjectId,
+				teacherId: classSubjects.teacherId,
+				teacherName: user.name,
+				teacherEmail: user.email,
 				defaultSheetTab: classSubjects.defaultSheetTab,
 				gradingConfigJson: classSubjects.gradingConfigJson,
 				createdAt: classSubjects.createdAt,
@@ -271,9 +299,11 @@ export async function getClassDetailData(
 			})
 			.from(classSubjects)
 			.innerJoin(subjects, eq(classSubjects.subjectId, subjects.id))
+			.leftJoin(user, eq(classSubjects.teacherId, user.id))
 			.where(eq(classSubjects.classId, classId))
 			.orderBy(asc(subjects.name), asc(classSubjects.id)),
 		db.select().from(subjects).orderBy(asc(subjects.name), asc(subjects.id)),
+		listAssignableTeachers(),
 		db
 			.select({
 				id: classEnrollments.id,
@@ -328,6 +358,13 @@ export async function getClassDetailData(
 			.groupBy(teachingSessions.classSubjectId),
 		db
 			.select({
+				id: classSchedules.classSubjectId,
+				total: count(classSchedules.id),
+			})
+			.from(classSchedules)
+			.groupBy(classSchedules.classSubjectId),
+		db
+			.select({
 				id: attendanceRecords.studentId,
 				total: count(attendanceRecords.id),
 			})
@@ -376,6 +413,7 @@ export async function getClassDetailData(
 	const assessmentCounts = toIdCountMap(assessmentCountRows);
 	const gradeCounts = toIdCountMap(gradeCountRows);
 	const subjectSessionCounts = toIdCountMap(subjectSessionCountRows);
+	const scheduleCounts = toIdCountMap(scheduleCountRows);
 
 	const attendanceByStudent = toIdCountMap(attendanceByStudentRows);
 	const behaviorByStudent = toIdCountMap(behaviorByStudentRows);
@@ -384,9 +422,12 @@ export async function getClassDetailData(
 
 	const assignedSubjects = assignedRows.map((row) => ({
 		...row,
+		teacherName: row.teacherName ?? null,
+		teacherEmail: row.teacherEmail ?? null,
 		assessmentCount: assessmentCounts.get(row.id) ?? 0,
 		termGradeCount: gradeCounts.get(row.id) ?? 0,
 		sessionCount: subjectSessionCounts.get(row.id) ?? 0,
+		scheduleCount: scheduleCounts.get(row.id) ?? 0,
 	}));
 
 	const enrolledStudents = enrolledRows.map((row) => ({
@@ -413,6 +454,8 @@ export async function getClassDetailData(
 				id: item.id,
 				subjectId: item.subjectId,
 				subjectName: item.subjectName,
+				teacherId: item.teacherId,
+				teacherName: item.teacherName,
 			})),
 			enrollmentCount: enrolledStudents.length,
 			sessionCount: Number(classSessionCountRows[0]?.total ?? 0),
@@ -421,6 +464,7 @@ export async function getClassDetailData(
 		availableSubjects: allSubjects.filter(
 			(subject) => !assignedSubjectIdSet.has(subject.id),
 		),
+		availableTeachers,
 		enrolledStudents,
 		availableStudents: allStudents.filter(
 			(student) => !enrolledStudentIdSet.has(student.id),
@@ -479,18 +523,51 @@ export async function createClassRecord(
 export async function updateClassRecord(
 	input: ClassUpdateInput,
 ): Promise<ClassRoom | null> {
-	const [updated] = await db
-		.update(classes)
-		.set({
-			termId: input.termId,
-			name: input.name.trim(),
-			gradeLevel: input.gradeLevel,
-			defaultSheetTab: normalizeSheetTab(input.defaultSheetTab),
-		})
-		.where(eq(classes.id, input.id))
-		.returning();
+	return db.transaction(async (tx) => {
+		const [existing] = await tx
+			.select({
+				id: classes.id,
+				termId: classes.termId,
+			})
+			.from(classes)
+			.where(eq(classes.id, input.id))
+			.limit(1);
 
-	return updated ?? null;
+		if (!existing) {
+			return null;
+		}
+
+		if (existing.termId !== input.termId) {
+			const [scheduleRef] = await tx
+				.select({ id: classSchedules.id })
+				.from(classSchedules)
+				.innerJoin(
+					classSubjects,
+					eq(classSchedules.classSubjectId, classSubjects.id),
+				)
+				.where(eq(classSubjects.classId, input.id))
+				.limit(1);
+
+			if (scheduleRef) {
+				throw new ClassDomainError(
+					"Semester kelas tidak dapat dipindahkan karena kelas ini sudah memiliki jadwal pelajaran. Hapus jadwal terlebih dahulu atau buat kelas baru pada semester tujuan.",
+				);
+			}
+		}
+
+		const [updated] = await tx
+			.update(classes)
+			.set({
+				termId: input.termId,
+				name: input.name.trim(),
+				gradeLevel: input.gradeLevel,
+				defaultSheetTab: normalizeSheetTab(input.defaultSheetTab),
+			})
+			.where(eq(classes.id, input.id))
+			.returning();
+
+		return updated ?? null;
+	});
 }
 
 /**
@@ -562,43 +639,95 @@ export async function deleteClassRecord(
 export async function createClassSubjectRecord(
 	input: ClassSubjectFormInput,
 ): Promise<ClassSubject> {
-	const [created] = await db
-		.insert(classSubjects)
-		.values({
-			classId: input.classId,
-			subjectId: input.subjectId,
-			defaultSheetTab: normalizeSheetTab(input.defaultSheetTab),
-			gradingConfigJson: normalizeGradingConfig(input.gradingConfigJson),
-		})
-		.returning();
+	const normalizedTeacherId = input.teacherId?.trim() || null;
 
-	if (!created) {
-		throw new Error("Gagal menghubungkan mata pelajaran ke kelas.");
-	}
+	return db.transaction(async (tx) => {
+		if (normalizedTeacherId !== null) {
+			const teacherError = await validateAssignableTeacherId(
+				tx,
+				normalizedTeacherId,
+			);
+			if (teacherError) {
+				throw new ClassDomainError(teacherError);
+			}
+		}
 
-	return created;
+		const [created] = await tx
+			.insert(classSubjects)
+			.values({
+				classId: input.classId,
+				subjectId: input.subjectId,
+				teacherId: normalizedTeacherId,
+				defaultSheetTab: normalizeSheetTab(input.defaultSheetTab),
+				gradingConfigJson: normalizeGradingConfig(input.gradingConfigJson),
+			})
+			.returning();
+
+		if (!created) {
+			throw new Error("Gagal menghubungkan mata pelajaran ke kelas.");
+		}
+
+		return created;
+	});
 }
 
 /**
- * Memperbarui konfigurasi komponen nilai, bobot, KKM, dan tab sheet untuk satu mapel di dalam kelas.
+ * Memperbarui konfigurasi komponen nilai, bobot, KKM, tab sheet, dan pengampu utama mapel di dalam kelas.
  */
 export async function updateClassSubjectRecord(
 	input: ClassSubjectUpdateInput,
 ): Promise<ClassSubject | null> {
-	const [updated] = await db
-		.update(classSubjects)
-		.set({
-			defaultSheetTab: normalizeSheetTab(input.defaultSheetTab),
-			gradingConfigJson: normalizeGradingConfig(input.gradingConfigJson),
-		})
-		.where(eq(classSubjects.id, input.id))
-		.returning();
+	return db.transaction(async (tx) => {
+		const [existing] = await tx
+			.select({
+				id: classSubjects.id,
+				teacherId: classSubjects.teacherId,
+			})
+			.from(classSubjects)
+			.where(eq(classSubjects.id, input.id))
+			.limit(1);
 
-	return updated ?? null;
+		if (!existing) {
+			return null;
+		}
+
+		const nextTeacherId =
+			input.teacherId === undefined
+				? existing.teacherId
+				: input.teacherId?.trim() || null;
+
+		if (nextTeacherId !== null && nextTeacherId !== existing.teacherId) {
+			const teacherError = await validateAssignableTeacherId(tx, nextTeacherId);
+			if (teacherError) {
+				throw new ClassDomainError(teacherError);
+			}
+
+			const conflict = await checkClassSubjectTeacherReassignmentConflict(
+				tx,
+				input.id,
+				nextTeacherId,
+			);
+			if (conflict) {
+				throw new ClassDomainError(conflict);
+			}
+		}
+
+		const [updated] = await tx
+			.update(classSubjects)
+			.set({
+				teacherId: nextTeacherId,
+				defaultSheetTab: normalizeSheetTab(input.defaultSheetTab),
+				gradingConfigJson: normalizeGradingConfig(input.gradingConfigJson),
+			})
+			.where(eq(classSubjects.id, input.id))
+			.returning();
+
+		return updated ?? null;
+	});
 }
 
 /**
- * Melepaskan keterhubungan mata pelajaran dari kelas apabila belum memiliki ujian, nilai rapor, atau pertemuan.
+ * Melepaskan keterhubungan mata pelajaran dari kelas apabila belum memiliki jadwal, ujian, nilai rapor, atau pertemuan.
  */
 export async function deleteClassSubjectRecord(
 	id: number,
@@ -613,7 +742,7 @@ export async function deleteClassSubjectRecord(
 		return { deleted: false, reason: "not_found" };
 	}
 
-	const [assessmentRef, gradeRef, sessionRef] = await Promise.all([
+	const [assessmentRef, gradeRef, sessionRef, scheduleRef] = await Promise.all([
 		db
 			.select({ id: assessments.id })
 			.from(assessments)
@@ -629,9 +758,14 @@ export async function deleteClassSubjectRecord(
 			.from(teachingSessions)
 			.where(eq(teachingSessions.classSubjectId, id))
 			.limit(1),
+		db
+			.select({ id: classSchedules.id })
+			.from(classSchedules)
+			.where(eq(classSchedules.classSubjectId, id))
+			.limit(1),
 	]);
 
-	if (assessmentRef[0] || gradeRef[0] || sessionRef[0]) {
+	if (assessmentRef[0] || gradeRef[0] || sessionRef[0] || scheduleRef[0]) {
 		return { deleted: false, reason: "has_records" };
 	}
 

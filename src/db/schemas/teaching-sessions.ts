@@ -11,6 +11,8 @@ import {
 	timestamp,
 } from "drizzle-orm/pg-core";
 import type { TranscriptSegment } from "../../types/db-json";
+import { user } from "./auth";
+import { classSchedules } from "./class-schedules";
 import { classSubjects } from "./class-subjects";
 import { classes } from "./classes";
 import { idColumn, timestamps } from "./common";
@@ -28,10 +30,18 @@ export const teachingSessions = pgTable(
 			() => classSubjects.id,
 			{ onDelete: "set null" },
 		),
+		teacherId: text("teacher_id").references(() => user.id, {
+			onDelete: "set null",
+		}),
+		scheduleId: bigint("schedule_id", { mode: "number" }).references(
+			() => classSchedules.id,
+			{ onDelete: "set null" },
+		),
 		sessionDate: date("session_date").notNull(),
 		meetingNo: integer("meeting_no"),
-		audioPath: text("audio_path").notNull(),
-		audioMime: text("audio_mime").notNull(),
+		sessionNotes: text("session_notes"),
+		audioPath: text("audio_path"),
+		audioMime: text("audio_mime"),
 		durationSec: integer("duration_sec"),
 		transcriptText: text("transcript_text"),
 		segmentsJson: jsonb("segments_json").$type<TranscriptSegment[]>(),
@@ -46,6 +56,14 @@ export const teachingSessions = pgTable(
 			table.sessionDate,
 		),
 		index("teaching_sessions_class_subject_idx").on(table.classSubjectId),
+		index("teaching_sessions_teacher_date_idx").on(
+			table.teacherId,
+			table.sessionDate,
+		),
+		index("teaching_sessions_schedule_date_idx").on(
+			table.scheduleId,
+			table.sessionDate,
+		),
 		index("teaching_sessions_status_created_idx").on(
 			table.status,
 			table.createdAt,
@@ -57,6 +75,10 @@ export const teachingSessions = pgTable(
 		check(
 			"teaching_sessions_duration_non_negative",
 			sql`${table.durationSec} is null or ${table.durationSec} >= 0`,
+		),
+		check(
+			"teaching_sessions_audio_pair_complete",
+			sql`(${table.audioPath} is null and ${table.audioMime} is null) or (${table.audioPath} is not null and ${table.audioMime} is not null)`,
 		),
 	],
 );
