@@ -29,15 +29,15 @@ import { SessionBehaviorPanel } from "#/components/sessions/session-behavior-pan
 import { SessionTopicsPanel } from "#/components/sessions/session-topics-panel";
 import { formatIndonesianDate, getSessionStatusLabel } from "#/constants";
 import { isAdminRole } from "#/lib/auth-role";
-import type { TeachingSessionDetailData } from "#/types";
-import { getErrorMessage } from "#/utils/error";
 import {
 	approveTeachingSessionFn,
 	deleteTeachingSessionFn,
 	getTeachingSessionDetailFn,
 	reopenTeachingSessionFn,
 	updateTeachingSessionMetaFn,
-} from "#/utils/teaching-sessions.functions";
+} from "#/servers/teaching-sessions.functions";
+import type { TeachingSessionDetailData } from "#/types";
+import { getErrorMessage } from "#/utils/error";
 import { updateTeachingSessionMetaSchema } from "#/validation";
 
 type SessionDetailTab = "attendance" | "behavior" | "topics";

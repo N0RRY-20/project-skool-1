@@ -25,10 +25,10 @@ import {
 	getSessionStatusLabel,
 	getTodayDateString,
 } from "#/constants";
+import { getMyTeacherWorkspaceFn } from "#/servers/schedules.functions";
+import { createTeachingSessionFn } from "#/servers/teaching-sessions.functions";
 import type { TeacherScheduleItem } from "#/types";
 import { getErrorMessage } from "#/utils/error";
-import { getMyTeacherWorkspaceFn } from "#/utils/schedules.functions";
-import { createTeachingSessionFn } from "#/utils/teaching-sessions.functions";
 
 const guruLayoutApi = getRouteApi("/guru");
 

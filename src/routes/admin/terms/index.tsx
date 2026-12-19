@@ -14,14 +14,14 @@ import {
 import { useState } from "react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
 import { DEFAULT_KKM } from "#/constants";
-import type { AcademicTermWithStats } from "#/types";
 import {
 	activateAcademicTermFn,
 	createAcademicTermFn,
 	deleteAcademicTermFn,
 	listAcademicTermsFn,
 	updateAcademicTermFn,
-} from "#/utils/academic-terms.functions";
+} from "#/servers/academic-terms.functions";
+import type { AcademicTermWithStats } from "#/types";
 import { getErrorMessage } from "#/utils/error";
 import { academicTermFormSchema } from "#/validation";
 

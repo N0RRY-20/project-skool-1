@@ -14,13 +14,13 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
-import type { ClassRoomWithDetails } from "#/types";
 import {
 	createClassFn,
 	deleteClassFn,
 	getClassesOverviewFn,
 	updateClassFn,
-} from "#/utils/classes.functions";
+} from "#/servers/classes.functions";
+import type { ClassRoomWithDetails } from "#/types";
 import { getErrorMessage } from "#/utils/error";
 import { classFormSchema } from "#/validation";
 

@@ -13,8 +13,8 @@ import { useState } from "react";
 import { ClassEnrollmentsPanel } from "#/components/classes/class-enrollments-panel";
 import { ClassSubjectsPanel } from "#/components/classes/class-subjects-panel";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
+import { getClassDetailFn } from "#/servers/classes.functions";
 import type { ClassDetailData } from "#/types";
-import { getClassDetailFn } from "#/utils/classes.functions";
 
 type DetailTab = "subjects" | "students";
 

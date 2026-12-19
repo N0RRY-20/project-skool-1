@@ -6,8 +6,8 @@ import {
 	getCurrentIsoDayOfWeek,
 	SCHEDULE_DAYS,
 } from "#/constants";
+import { getMyTeacherWorkspaceFn } from "#/servers/schedules.functions";
 import type { TeacherScheduleItem } from "#/types";
-import { getMyTeacherWorkspaceFn } from "#/utils/schedules.functions";
 
 export const Route = createFileRoute("/guru/schedules/")({
 	loader: () => getMyTeacherWorkspaceFn(),

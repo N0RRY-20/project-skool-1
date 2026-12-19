@@ -29,8 +29,8 @@ import {
 	isAdminRole,
 	isTeacherRole,
 } from "#/lib/auth-role";
-import { getActiveAcademicTermFn } from "#/utils/academic-terms.functions";
-import { getSessionFn } from "#/utils/auth.functions";
+import { getActiveAcademicTermFn } from "#/servers/academic-terms.functions";
+import { getSessionFn } from "#/servers/auth.functions";
 
 export const Route = createFileRoute("/admin")({
 	beforeLoad: async ({ location }) => {

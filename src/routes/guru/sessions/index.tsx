@@ -24,12 +24,12 @@ import {
 	getScheduleDayLabel,
 	getSessionStatusLabel,
 } from "#/constants";
-import type { TeacherTodayScheduleWithSession } from "#/types";
-import { getErrorMessage } from "#/utils/error";
 import {
 	createTeachingSessionFn,
 	getTeacherSessionsOverviewFn,
-} from "#/utils/teaching-sessions.functions";
+} from "#/servers/teaching-sessions.functions";
+import type { TeacherTodayScheduleWithSession } from "#/types";
+import { getErrorMessage } from "#/utils/error";
 import { createTeachingSessionSchema } from "#/validation";
 
 interface SessionsSearch {

@@ -10,13 +10,13 @@ import {
 	X,
 } from "lucide-react";
 import { useState } from "react";
-import type { SessionTopicItem } from "#/types";
-import { getErrorMessage } from "#/utils/error";
 import {
 	createLessonTopicFn,
 	deleteLessonTopicFn,
 	updateLessonTopicFn,
-} from "#/utils/teaching-sessions.functions";
+} from "#/servers/teaching-sessions.functions";
+import type { SessionTopicItem } from "#/types";
+import { getErrorMessage } from "#/utils/error";
 import { createLessonTopicSchema } from "#/validation";
 
 interface DraftKeyConcept {

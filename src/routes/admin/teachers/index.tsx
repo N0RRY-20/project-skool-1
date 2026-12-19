@@ -29,8 +29,6 @@ import {
 	isAdminRole,
 	isTeacherRole,
 } from "#/lib/auth-role";
-import type { TeacherAccountWithStats } from "#/types";
-import { getErrorMessage } from "#/utils/error";
 import {
 	createTeacherFn,
 	deleteTeacherFn,
@@ -38,7 +36,9 @@ import {
 	resetTeacherPasswordFn,
 	toggleTeacherStatusFn,
 	updateTeacherFn,
-} from "#/utils/teachers.functions";
+} from "#/servers/teachers.functions";
+import type { TeacherAccountWithStats } from "#/types";
+import { getErrorMessage } from "#/utils/error";
 import {
 	createTeacherSchema,
 	resetTeacherPasswordSchema,

@@ -10,9 +10,9 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { QUICK_ATTENDANCE_OPTIONS } from "#/constants";
+import { saveSessionAttendanceFn } from "#/servers/teaching-sessions.functions";
 import type { SessionAttendanceRow } from "#/types";
 import { getErrorMessage } from "#/utils/error";
-import { saveSessionAttendanceFn } from "#/utils/teaching-sessions.functions";
 
 type AttendanceStatus = SessionAttendanceRow["status"];
 

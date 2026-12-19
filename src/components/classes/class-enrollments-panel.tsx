@@ -10,16 +10,16 @@ import {
 	X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import {
+	deleteClassEnrollmentFn,
+	enrollStudentsToClassFn,
+	updateClassEnrollmentFn,
+} from "#/servers/classes.functions";
 import type {
 	ClassEnrollmentWithStudent,
 	ClassRoomWithDetails,
 	Student,
 } from "#/types";
-import {
-	deleteClassEnrollmentFn,
-	enrollStudentsToClassFn,
-	updateClassEnrollmentFn,
-} from "#/utils/classes.functions";
 import { getErrorMessage } from "#/utils/error";
 import {
 	classEnrollmentBatchSchema,

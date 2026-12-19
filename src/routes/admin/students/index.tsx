@@ -13,14 +13,14 @@ import {
 import { useMemo, useState } from "react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
 import { STUDENT_GENDER_OPTIONS } from "#/constants";
-import type { StudentWithStats } from "#/types";
-import { getErrorMessage } from "#/utils/error";
 import {
 	createStudentFn,
 	deleteStudentFn,
 	listStudentsFn,
 	updateStudentFn,
-} from "#/utils/students.functions";
+} from "#/servers/students.functions";
+import type { StudentWithStats } from "#/types";
+import { getErrorMessage } from "#/utils/error";
 import { studentFormSchema } from "#/validation";
 
 type StudentGenderValue = (typeof STUDENT_GENDER_OPTIONS)[number]["value"];

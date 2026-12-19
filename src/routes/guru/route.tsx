@@ -26,8 +26,8 @@ import {
 	formatRoleBadgeLabel,
 	isAdminRole,
 } from "#/lib/auth-role";
-import { getActiveAcademicTermForStaffFn } from "#/utils/academic-terms.functions";
-import { getSessionFn } from "#/utils/auth.functions";
+import { getActiveAcademicTermForStaffFn } from "#/servers/academic-terms.functions";
+import { getSessionFn } from "#/servers/auth.functions";
 
 export const Route = createFileRoute("/guru")({
 	beforeLoad: async ({ location }) => {

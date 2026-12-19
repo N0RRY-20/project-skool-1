@@ -21,14 +21,14 @@ import {
 	SCHEDULE_DAYS,
 } from "#/constants";
 import { formatRoleBadgeLabel } from "#/lib/auth-role";
-import type { ClassScheduleWithDetails } from "#/types";
-import { getErrorMessage } from "#/utils/error";
 import {
 	createScheduleFn,
 	deleteScheduleFn,
 	getAdminSchedulesOverviewFn,
 	updateScheduleFn,
-} from "#/utils/schedules.functions";
+} from "#/servers/schedules.functions";
+import type { ClassScheduleWithDetails } from "#/types";
+import { getErrorMessage } from "#/utils/error";
 import { scheduleFormSchema } from "#/validation";
 
 interface SchedulesSearch {
