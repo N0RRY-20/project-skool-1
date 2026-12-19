@@ -17,6 +17,7 @@ import { Route as UserDashboardIndexRouteImport } from './routes/_user/dashboard
 import { Route as UserStudentsIndexRouteImport } from './routes/_user/students/index'
 import { Route as UserSubjectsIndexRouteImport } from './routes/_user/subjects/index'
 import { Route as UserTermsIndexRouteImport } from './routes/_user/terms/index'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -57,10 +58,16 @@ const UserTermsIndexRoute = UserTermsIndexRouteImport.update({
   path: '/terms/',
   getParentRoute: () => UserRouteRoute,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/classes/$classId': typeof UserClassesClassIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/classes/': typeof UserClassesIndexRoute
   '/dashboard/': typeof UserDashboardIndexRoute
   '/students/': typeof UserStudentsIndexRoute
@@ -70,6 +77,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/classes/$classId': typeof UserClassesClassIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/classes': typeof UserClassesIndexRoute
   '/dashboard': typeof UserDashboardIndexRoute
   '/students': typeof UserStudentsIndexRoute
@@ -81,6 +89,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_user': typeof UserRouteRouteWithChildren
   '/_user/classes/$classId': typeof UserClassesClassIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/_user/classes/': typeof UserClassesIndexRoute
   '/_user/dashboard/': typeof UserDashboardIndexRoute
   '/_user/students/': typeof UserStudentsIndexRoute
@@ -92,6 +101,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/classes/$classId'
+    | '/api/auth/$'
     | '/classes/'
     | '/dashboard/'
     | '/students/'
@@ -101,6 +111,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/classes/$classId'
+    | '/api/auth/$'
     | '/classes'
     | '/dashboard'
     | '/students'
@@ -111,6 +122,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_user'
     | '/_user/classes/$classId'
+    | '/api/auth/$'
     | '/_user/classes/'
     | '/_user/dashboard/'
     | '/_user/students/'
@@ -121,6 +133,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   UserRouteRoute: typeof UserRouteRouteWithChildren
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserTermsIndexRouteImport
       parentRoute: typeof UserRouteRoute
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -209,6 +229,7 @@ const UserRouteRouteWithChildren = UserRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   UserRouteRoute: UserRouteRouteWithChildren,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
