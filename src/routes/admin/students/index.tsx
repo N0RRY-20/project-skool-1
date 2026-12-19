@@ -25,7 +25,7 @@ import { studentFormSchema } from "#/validation";
 
 type StudentGenderValue = (typeof STUDENT_GENDER_OPTIONS)[number]["value"];
 
-export const Route = createFileRoute("/_user/students/")({
+export const Route = createFileRoute("/admin/students/")({
 	loader: () => listStudentsFn(),
 	head: () => ({
 		meta: [

@@ -211,7 +211,7 @@ export const deleteClassSubjectFn = createServerFn({ method: "POST" })
 					return {
 						success: false,
 						error:
-							"Mata pelajaran tidak dapat dilepas karena sudah memiliki data ujian, nilai rapor, atau pertemuan mengajar.",
+							"Mata pelajaran tidak dapat dilepas karena sudah memiliki jadwal pelajaran, data ujian, nilai rapor, atau pertemuan mengajar.",
 					};
 				}
 				return {

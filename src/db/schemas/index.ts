@@ -7,6 +7,7 @@ export * from "./audit-logs";
 export * from "./auth";
 export * from "./behavior-logs";
 export * from "./class-enrollments";
+export * from "./class-schedules";
 export * from "./class-subjects";
 export * from "./classes";
 export * from "./enums";

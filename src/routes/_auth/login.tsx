@@ -21,24 +21,31 @@ import {
 import { useState } from "react";
 import { z } from "zod";
 import { signIn, signOut } from "#/lib/auth-client";
-import { isAdminRole, sanitizeRedirectPath } from "#/lib/auth-role";
+import {
+	canAccessTeacherArea,
+	formatRoleBadgeLabel,
+	resolvePostLoginRedirect,
+} from "#/lib/auth-role";
 import { getSessionFn } from "#/utils/auth.functions";
 import { getErrorMessage } from "#/utils/error";
 import { loginFormSchema } from "#/validation";
 
 const loginSearchSchema = z.object({
 	redirect: z.string().optional(),
-	reason: z.enum(["admin-only"]).optional(),
+	reason: z.enum(["admin-only", "staff-only"]).optional(),
 });
 
 export const Route = createFileRoute("/_auth/login")({
 	validateSearch: loginSearchSchema,
 	beforeLoad: ({ context, search }) => {
-		if (context.session?.user && isAdminRole(context.session.user.role)) {
-			const target = sanitizeRedirectPath(search.redirect, "/dashboard");
-			throw redirect({
-				to: target as "/dashboard",
-			});
+		const user = context.session?.user;
+		if (user && !user.banned && canAccessTeacherArea(user.role)) {
+			const target = resolvePostLoginRedirect(user.role, search.redirect);
+			if (target) {
+				throw redirect({
+					href: target,
+				});
+			}
 		}
 	},
 	head: () => ({
@@ -66,8 +73,11 @@ function LoginPage() {
 	const [isSigningOut, setIsSigningOut] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-	const signedInNonAdmin =
-		session?.user && !isAdminRole(session.user.role) ? session.user : null;
+	const signedInWithoutAccess =
+		session?.user &&
+		(session.user.banned || !canAccessTeacherArea(session.user.role))
+			? session.user
+			: null;
 
 	async function handleSignOut() {
 		setErrorMessage(null);
@@ -111,29 +121,40 @@ function LoginPage() {
 			});
 
 			if (result.error) {
-				setErrorMessage(
-					result.error.code === "INVALID_EMAIL_OR_PASSWORD"
-						? "Email atau kata sandi tidak sesuai. Silakan periksa kembali."
-						: (result.error.message ??
-								"Gagal masuk. Periksa kembali kredensial Anda."),
-				);
+				if (result.error.code === "INVALID_EMAIL_OR_PASSWORD") {
+					setErrorMessage(
+						"Email atau kata sandi tidak sesuai. Silakan periksa kembali.",
+					);
+				} else if (result.error.code === "BANNED_USER") {
+					setErrorMessage(
+						"Akun Anda sedang dinonaktifkan oleh Admin. Silakan hubungi pengelola sekolah.",
+					);
+				} else {
+					setErrorMessage(
+						result.error.message ??
+							"Gagal masuk. Periksa kembali kredensial Anda.",
+					);
+				}
 				return;
 			}
 
 			const currentSession = await getSessionFn();
 			await router.invalidate({ sync: true });
 
-			if (currentSession?.user && isAdminRole(currentSession.user.role)) {
-				const target = sanitizeRedirectPath(search.redirect, "/dashboard");
+			const target = currentSession?.user
+				? resolvePostLoginRedirect(currentSession.user.role, search.redirect)
+				: null;
+
+			if (currentSession?.user && !currentSession.user.banned && target) {
 				await navigate({
-					to: target as "/dashboard",
+					href: target,
 					replace: true,
 				});
 				return;
 			}
 
 			setErrorMessage(
-				"Login berhasil, tetapi akun ini tidak memiliki role Admin untuk mengakses Area Admin.",
+				"Login berhasil, tetapi akun ini belum memiliki peran Admin atau Guru untuk mengakses aplikasi.",
 			);
 		} catch (error) {
 			setErrorMessage(
@@ -147,7 +168,7 @@ function LoginPage() {
 		}
 	}
 
-	if (signedInNonAdmin) {
+	if (signedInWithoutAccess) {
 		return (
 			<section className="island-shell rise-in rounded-3xl p-6 sm:p-8 space-y-5">
 				<div className="space-y-2">
@@ -156,17 +177,20 @@ function LoginPage() {
 						Akses Terbatas
 					</span>
 					<h1 className="display-title text-2xl font-bold text-[var(--sea-ink)]">
-						Area Ini Khusus Admin
+						{signedInWithoutAccess.banned
+							? "Akun Sedang Dinonaktifkan"
+							: "Akun Tidak Memiliki Akses Area Ini"}
 					</h1>
 					<p className="text-sm leading-relaxed text-[var(--sea-ink-soft)]">
 						Anda sedang masuk sebagai{" "}
 						<strong className="text-[var(--sea-ink)]">
-							{signedInNonAdmin.name}
+							{signedInWithoutAccess.name}
 						</strong>{" "}
-						({signedInNonAdmin.email}) dengan role{" "}
-						<code>{signedInNonAdmin.role ?? "user"}</code>. Area kerja akademik
-						saat ini hanya dapat diakses oleh akun dengan role{" "}
-						<code>admin</code>.
+						({signedInWithoutAccess.email}) dengan peran{" "}
+						<code>{formatRoleBadgeLabel(signedInWithoutAccess.role)}</code>.{" "}
+						{signedInWithoutAccess.banned
+							? "Akun ini telah dinonaktifkan oleh Admin."
+							: "Silakan masuk menggunakan akun dengan peran Admin atau Guru."}
 					</p>
 				</div>
 
@@ -188,9 +212,7 @@ function LoginPage() {
 						className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--lagoon-deep)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#246f76] disabled:opacity-60 cursor-pointer"
 					>
 						<LogOut className="h-4 w-4 text-white" />
-						<span>
-							{isSigningOut ? "Keluar..." : "Keluar & Masuk Akun Admin"}
-						</span>
+						<span>{isSigningOut ? "Keluar..." : "Keluar & Ganti Akun"}</span>
 					</button>
 
 					<Link
@@ -215,8 +237,8 @@ function LoginPage() {
 					Masuk ke Asisten Guru
 				</h1>
 				<p className="text-sm text-[var(--sea-ink-soft)]">
-					Gunakan email dan kata sandi akun Admin untuk mengelola fondasi
-					akademik sekolah.
+					Gunakan email dan kata sandi akun Admin atau Guru untuk mengakses area
+					kerja akademik dan jadwal mengajar Anda.
 				</p>
 			</div>
 
@@ -227,7 +249,20 @@ function LoginPage() {
 				>
 					<ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
 					<span className="flex-1">
-						Halaman tersebut hanya dapat diakses oleh akun dengan role Admin.
+						Halaman tersebut hanya dapat diakses oleh akun dengan peran Admin.
+					</span>
+				</div>
+			) : null}
+
+			{search.reason === "staff-only" && !errorMessage ? (
+				<div
+					role="alert"
+					className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-sm text-amber-900"
+				>
+					<ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+					<span className="flex-1">
+						Halaman tersebut hanya dapat diakses oleh akun aktif dengan peran
+						Guru atau Admin.
 					</span>
 				</div>
 			) : null}
@@ -268,7 +303,7 @@ function LoginPage() {
 							required
 							value={email}
 							onChange={(event) => setEmail(event.target.value)}
-							placeholder="admin@sekolah.id"
+							placeholder="nama@sekolah.id"
 							className="w-full rounded-xl border border-[var(--line)] bg-white/90 py-2.5 pl-10 pr-3.5 text-sm text-[var(--sea-ink)] placeholder:text-[var(--sea-ink-soft)]/60 focus:border-[var(--lagoon-deep)] focus:outline-none focus:ring-2 focus:ring-[var(--lagoon)]/30"
 						/>
 					</div>

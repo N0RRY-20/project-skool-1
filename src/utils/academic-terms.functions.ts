@@ -1,5 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
-import { loggingMiddleware, requireAdminMiddleware } from "#/middlewares";
+import {
+	loggingMiddleware,
+	requireAdminMiddleware,
+	requireTeacherOrAdminMiddleware,
+} from "#/middlewares";
 import type {
 	AcademicTerm,
 	AcademicTermWithStats,
@@ -51,6 +55,20 @@ export const getActiveAcademicTermFn = createServerFn({ method: "GET" })
 		} catch (error) {
 			handleServerError(
 				"academicTerms:getActiveAcademicTermFn",
+				error,
+				ACADEMIC_TERMS_LOAD_ERROR,
+			);
+		}
+	});
+
+export const getActiveAcademicTermForStaffFn = createServerFn({ method: "GET" })
+	.middleware([loggingMiddleware, requireTeacherOrAdminMiddleware])
+	.handler(async (): Promise<ActiveAcademicTermSummary> => {
+		try {
+			return await getActiveAcademicTermSummary();
+		} catch (error) {
+			handleServerError(
+				"academicTerms:getActiveAcademicTermForStaffFn",
 				error,
 				ACADEMIC_TERMS_LOAD_ERROR,
 			);

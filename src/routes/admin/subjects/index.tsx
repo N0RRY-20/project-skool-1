@@ -22,7 +22,7 @@ import {
 } from "#/utils/subjects.functions";
 import { subjectFormSchema } from "#/validation";
 
-export const Route = createFileRoute("/_user/subjects/")({
+export const Route = createFileRoute("/admin/subjects/")({
 	loader: () => listSubjectsFn(),
 	head: () => ({
 		meta: [

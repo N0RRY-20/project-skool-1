@@ -418,7 +418,7 @@ export function ClassEnrollmentsPanel({
 								terlebih dahulu sebelum memasukkannya ke kelas ini.
 							</p>
 							<Link
-								to="/students"
+								to="/admin/students"
 								className="inline-flex items-center rounded-xl bg-[var(--lagoon-deep)] px-3 py-1.5 font-semibold !text-white no-underline hover:bg-[#246f76]"
 							>
 								Buka Master Data Santri &rarr;
@@ -432,7 +432,7 @@ export function ClassEnrollmentsPanel({
 								<strong>{classRoom.name}</strong>.
 							</p>
 							<Link
-								to="/students"
+								to="/admin/students"
 								className="inline-flex items-center font-semibold text-[var(--lagoon-deep)] hover:underline"
 							>
 								Tambah santri baru di Data Santri &rarr;
