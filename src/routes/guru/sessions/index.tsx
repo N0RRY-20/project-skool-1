@@ -10,16 +10,21 @@ import {
 	Clock,
 	HeartHandshake,
 	MapPin,
+	Mic,
 	PlayCircle,
 	Plus,
 	Search,
 	Users,
 	X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
 import {
+	evaluateLiveScheduleDelay,
+	evaluateSessionPunctuality,
+	formatClockTime,
 	formatIndonesianDate,
+	formatLateMinutesLabel,
 	formatScheduleTimeLabel,
 	getScheduleDayLabel,
 	getSessionStatusLabel,
@@ -109,6 +114,15 @@ function GuruSessionsPage() {
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [busyScheduleId, setBusyScheduleId] = useState<number | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const [now, setNow] = useState<Date | null>(null);
+
+	useEffect(() => {
+		setNow(new Date());
+		const intervalId = window.setInterval(() => {
+			setNow(new Date());
+		}, 30_000);
+		return () => window.clearInterval(intervalId);
+	}, []);
 
 	const filteredSessions = useMemo(() => {
 		const keyword = searchQuery.trim().toLowerCase();
@@ -150,12 +164,14 @@ function GuruSessionsPage() {
 
 	async function handleStartFromSchedule(
 		slot: TeacherTodayScheduleWithSession,
+		openAudioTab = false,
 	) {
 		setErrorMessage(null);
 		if (slot.todaySessionId !== null) {
 			await navigate({
 				to: "/guru/sessions/$sessionId",
 				params: { sessionId: String(slot.todaySessionId) },
+				search: openAudioTab ? { tab: "audio" } : {},
 			});
 			return;
 		}
@@ -180,6 +196,7 @@ function GuruSessionsPage() {
 			await navigate({
 				to: "/guru/sessions/$sessionId",
 				params: { sessionId: String(result.data.id) },
+				search: openAudioTab ? { tab: "audio" } : {},
 			});
 		} catch (error) {
 			setErrorMessage(
@@ -339,6 +356,14 @@ function GuruSessionsPage() {
 						{data.todaySchedules.map((slot) => {
 							const isBusy = busyScheduleId === slot.id;
 							const alreadyStarted = slot.todaySessionId !== null;
+							const liveDelay =
+								!alreadyStarted && now
+									? evaluateLiveScheduleDelay({
+											startTime: slot.startTime,
+											endTime: slot.endTime,
+											now,
+										})
+									: null;
 							return (
 								<article
 									key={slot.id}
@@ -369,6 +394,26 @@ function GuruSessionsPage() {
 											) : null}
 										</div>
 
+										{liveDelay?.status === "ongoing_late" ? (
+											<output className="flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900">
+												<AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+												<span>
+													Terlambat{" "}
+													{formatLateMinutesLabel(liveDelay.lateMinutes)} dari
+													jam jadwal ({slot.startTime}).
+												</span>
+											</output>
+										) : liveDelay?.status === "ended" ? (
+											<output className="flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-900">
+												<AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-600" />
+												<span>
+													Jadwal sudah lewat{" "}
+													{formatLateMinutesLabel(liveDelay.lateMinutes)} (
+													{slot.startTime}–{slot.endTime}).
+												</span>
+											</output>
+										) : null}
+
 										<h3 className="text-base font-bold text-[var(--sea-ink)]">
 											{slot.subjectName}
 										</h3>
@@ -389,28 +434,40 @@ function GuruSessionsPage() {
 										</div>
 									</div>
 
-									<button
-										type="button"
-										disabled={isBusy}
-										onClick={() => void handleStartFromSchedule(slot)}
-										className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
-											alreadyStarted
-												? "border border-[var(--lagoon-deep)] bg-[var(--chip-bg)] text-[var(--lagoon-deep)] hover:bg-[var(--link-bg-hover)]"
-												: "bg-[var(--lagoon-deep)] text-white hover:bg-[#246f76]"
-										}`}
-									>
-										{alreadyStarted ? (
-											<>
-												<span>Buka Jurnal Hari Ini</span>
-												<ArrowRight className="h-3.5 w-3.5" />
-											</>
-										) : (
-											<>
-												<PlayCircle className="h-4 w-4 text-white" />
-												<span>{isBusy ? "Membuka..." : "Mulai Pertemuan"}</span>
-											</>
-										)}
-									</button>
+									{alreadyStarted ? (
+										<button
+											type="button"
+											disabled={isBusy}
+											onClick={() => void handleStartFromSchedule(slot)}
+											className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--lagoon-deep)] bg-[var(--chip-bg)] px-4 py-2 text-xs font-semibold text-[var(--lagoon-deep)] hover:bg-[var(--link-bg-hover)] transition-colors cursor-pointer disabled:opacity-60"
+										>
+											<span>Buka Jurnal Hari Ini</span>
+											<ArrowRight className="h-3.5 w-3.5" />
+										</button>
+									) : (
+										<div className="flex flex-col sm:flex-row gap-2">
+											<button
+												type="button"
+												disabled={isBusy}
+												onClick={() => void handleStartFromSchedule(slot, true)}
+												className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--palm)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-90 transition-colors cursor-pointer disabled:opacity-60"
+											>
+												<Mic className="h-3.5 w-3.5 text-white" />
+												<span>{isBusy ? "Membuka..." : "Mulai & Rekam"}</span>
+											</button>
+											<button
+												type="button"
+												disabled={isBusy}
+												onClick={() =>
+													void handleStartFromSchedule(slot, false)
+												}
+												className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--lagoon-deep)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#246f76] transition-colors cursor-pointer disabled:opacity-60"
+											>
+												<PlayCircle className="h-3.5 w-3.5 text-white" />
+												<span>Mulai Jurnal</span>
+											</button>
+										</div>
+									)}
 								</article>
 							);
 						})}
@@ -649,6 +706,11 @@ function GuruSessionsPage() {
 						<div className="space-y-3">
 							{filteredSessions.map((item) => {
 								const isApproved = item.status === "approved";
+								const punctuality = evaluateSessionPunctuality({
+									sessionDate: item.sessionDate,
+									scheduleStartTime: item.scheduleStartTime,
+									startedAt: item.createdAt,
+								});
 								return (
 									<article
 										key={item.id}
@@ -661,6 +723,27 @@ function GuruSessionsPage() {
 														<CalendarDays className="h-3.5 w-3.5" />
 														{formatIndonesianDate(item.sessionDate)}
 													</span>
+													{item.scheduleLabel ? (
+														<span className="inline-flex items-center gap-1 rounded-lg border border-[var(--line)] bg-white px-2.5 py-0.5 text-xs font-semibold text-[var(--sea-ink)]">
+															<Clock className="h-3 w-3 text-[var(--palm)]" />
+															{item.scheduleLabel}
+														</span>
+													) : null}
+													<span className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5 text-xs text-[var(--sea-ink-soft)]">
+														Mulai {formatClockTime(item.createdAt)}
+													</span>
+													{punctuality?.status === "late" ? (
+														<span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+															<AlertCircle className="h-3 w-3 text-amber-700" />
+															Terlambat +
+															{formatLateMinutesLabel(punctuality.lateMinutes)}
+														</span>
+													) : punctuality?.status === "on_time" ? (
+														<span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+															<CheckCircle2 className="h-3 w-3" />
+															Tepat Waktu
+														</span>
+													) : null}
 													{item.meetingNo !== null ? (
 														<span className="rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5 text-xs font-semibold text-[var(--sea-ink)]">
 															Pertemuan ke-{item.meetingNo}

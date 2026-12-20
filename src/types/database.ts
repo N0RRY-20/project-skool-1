@@ -237,6 +237,8 @@ export interface TeachingSessionListItem {
 	teacherName: string | null;
 	scheduleId: number | null;
 	scheduleLabel: string | null;
+	scheduleStartTime: string | null;
+	scheduleEndTime: string | null;
 	sessionDate: string;
 	meetingNo: number | null;
 	sessionNotes: string | null;

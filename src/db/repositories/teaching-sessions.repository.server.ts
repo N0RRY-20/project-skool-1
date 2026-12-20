@@ -462,6 +462,8 @@ async function hydrateSessionListItems(
 						endTime: row.scheduleEndTime,
 					})
 				: null,
+			scheduleStartTime: row.scheduleStartTime ?? null,
+			scheduleEndTime: row.scheduleEndTime ?? null,
 			sessionDate: row.sessionDate,
 			meetingNo: row.meetingNo,
 			sessionNotes: row.sessionNotes ?? null,

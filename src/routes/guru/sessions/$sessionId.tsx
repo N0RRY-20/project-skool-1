@@ -15,6 +15,7 @@ import {
 	ClipboardList,
 	Clock,
 	HeartHandshake,
+	Mic,
 	Pencil,
 	RotateCcw,
 	Trash2,
@@ -27,7 +28,14 @@ import { RouteErrorFallback } from "#/components/route-error-fallback";
 import { SessionAttendancePanel } from "#/components/sessions/session-attendance-panel";
 import { SessionBehaviorPanel } from "#/components/sessions/session-behavior-panel";
 import { SessionTopicsPanel } from "#/components/sessions/session-topics-panel";
-import { formatIndonesianDate, getSessionStatusLabel } from "#/constants";
+import { SessionVoiceRecorder } from "#/components/sessions/session-voice-recorder";
+import {
+	evaluateSessionPunctuality,
+	formatClockTime,
+	formatIndonesianDate,
+	formatLateMinutesLabel,
+	getSessionStatusLabel,
+} from "#/constants";
 import { isAdminRole } from "#/lib/auth-role";
 import {
 	approveTeachingSessionFn,
@@ -40,7 +48,7 @@ import type { TeachingSessionDetailData } from "#/types";
 import { getErrorMessage } from "#/utils/error";
 import { updateTeachingSessionMetaSchema } from "#/validation";
 
-type SessionDetailTab = "attendance" | "behavior" | "topics";
+type SessionDetailTab = "audio" | "attendance" | "behavior" | "topics";
 
 const guruLayoutApi = getRouteApi("/guru");
 
@@ -49,6 +57,7 @@ export const Route = createFileRoute("/guru/sessions/$sessionId")({
 		search: Record<string, unknown>,
 	): { tab?: SessionDetailTab } => {
 		if (
+			search.tab === "audio" ||
 			search.tab === "attendance" ||
 			search.tab === "behavior" ||
 			search.tab === "topics"
@@ -165,6 +174,11 @@ function SessionDetailContent({
 	const { session, canEdit, attendanceRows, behaviorLogs, lessonTopics } =
 		detail;
 	const isApproved = session.status === "approved";
+	const punctuality = evaluateSessionPunctuality({
+		sessionDate: session.sessionDate,
+		scheduleStartTime: session.scheduleStartTime,
+		startedAt: session.createdAt,
+	});
 
 	const [activeTab, setActiveTab] = useState<SessionDetailTab>(initialTab);
 	const [isEditingMeta, setIsEditingMeta] = useState(false);
@@ -366,6 +380,20 @@ function SessionDetailContent({
 								</span>
 							) : null}
 							<span className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5">
+								Mulai {formatClockTime(session.createdAt)}
+							</span>
+							{punctuality?.status === "late" ? (
+								<span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+									<AlertCircle className="h-3 w-3 text-amber-700" />
+									Terlambat +{formatLateMinutesLabel(punctuality.lateMinutes)}
+								</span>
+							) : punctuality?.status === "on_time" ? (
+								<span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+									<CheckCircle2 className="h-3 w-3" />
+									Tepat Waktu
+								</span>
+							) : null}
+							<span className="inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-white px-2.5 py-0.5">
 								<UserRound className="h-3.5 w-3.5 text-[var(--lagoon-deep)]" />
 								{session.teacherName ?? "Guru"}
 							</span>
@@ -378,12 +406,36 @@ function SessionDetailContent({
 								Catatan: {session.sessionNotes}
 							</p>
 						) : null}
+						{punctuality?.status === "late" ? (
+							<output className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+								<AlertCircle className="h-4 w-4 shrink-0 text-amber-700" />
+								<span>
+									Pertemuan dimulai pukul {punctuality.startedTimeLabel} —
+									terlambat {formatLateMinutesLabel(punctuality.lateMinutes)}{" "}
+									dari jadwal ({session.scheduleStartTime}).
+								</span>
+							</output>
+						) : null}
 					</div>
 
 					{canEdit ? (
 						<div className="flex flex-wrap items-center gap-2 shrink-0">
 							{!isApproved ? (
 								<>
+									{activeTab !== "audio" ? (
+										<button
+											type="button"
+											onClick={() => {
+												setActiveTab("audio");
+												handleFeedback("clear");
+											}}
+											className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--lagoon-deep)] bg-[var(--chip-bg)] px-3 py-2 text-xs font-semibold text-[var(--lagoon-deep)] hover:bg-[var(--link-bg-hover)] cursor-pointer"
+										>
+											<Mic className="h-3.5 w-3.5" />
+											<span>Rekam / Unggah Suara</span>
+										</button>
+									) : null}
+
 									<button
 										type="button"
 										disabled={isBusy}
@@ -544,6 +596,24 @@ function SessionDetailContent({
 					<button
 						type="button"
 						role="tab"
+						aria-selected={activeTab === "audio"}
+						onClick={() => {
+							setActiveTab("audio");
+							handleFeedback("clear");
+						}}
+						className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+							activeTab === "audio"
+								? "bg-[var(--lagoon-deep)] text-white shadow-sm"
+								: "border border-[var(--line)] bg-[var(--chip-bg)] text-[var(--sea-ink)] hover:bg-[var(--link-bg-hover)]"
+						}`}
+					>
+						<Mic className="h-4 w-4" />
+						<span>Rekaman Suara</span>
+					</button>
+
+					<button
+						type="button"
+						role="tab"
 						aria-selected={activeTab === "attendance"}
 						onClick={() => {
 							setActiveTab("attendance");
@@ -633,7 +703,26 @@ function SessionDetailContent({
 				</output>
 			) : null}
 
-			{activeTab === "attendance" ? (
+			{activeTab === "audio" ? (
+				canEdit && !isApproved ? (
+					<SessionVoiceRecorder
+						sessionId={session.id}
+						onFeedback={handleFeedback}
+					/>
+				) : (
+					<section className="island-shell rounded-2xl p-8 text-center space-y-2">
+						<Mic className="h-9 w-9 mx-auto text-[var(--sea-ink-soft)]/70" />
+						<h2 className="text-lg font-bold text-[var(--sea-ink)]">
+							Mode Baca Saja
+						</h2>
+						<p className="text-sm text-[var(--sea-ink-soft)] max-w-md mx-auto">
+							{isApproved
+								? "Pertemuan ini sudah disahkan. Buka kembali pertemuan terlebih dahulu apabila ingin merekam atau memilih file rekaman suara."
+								: "Hanya guru pembuat pertemuan atau Admin yang dapat merekam atau memilih file rekaman suara pada sesi ini."}
+						</p>
+					</section>
+				)
+			) : activeTab === "attendance" ? (
 				<SessionAttendancePanel
 					sessionId={session.id}
 					classId={session.classId}
