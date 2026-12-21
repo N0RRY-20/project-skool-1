@@ -16,13 +16,13 @@ import {
 	getBehaviorCategoryLabel,
 	getBehaviorSentimentLabel,
 } from "#/constants";
-import type { SessionAttendanceRow, SessionBehaviorItem } from "#/types";
-import { getErrorMessage } from "#/utils/error";
 import {
 	createBehaviorLogFn,
 	deleteBehaviorLogFn,
 	updateBehaviorLogFn,
-} from "#/utils/teaching-sessions.functions";
+} from "#/servers/teaching-sessions.functions";
+import type { SessionAttendanceRow, SessionBehaviorItem } from "#/types";
+import { getErrorMessage } from "#/utils/error";
 import { createBehaviorLogSchema } from "#/validation";
 
 type SentimentValue = (typeof BEHAVIOR_SENTIMENT_OPTIONS)[number]["value"];

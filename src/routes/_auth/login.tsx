@@ -26,7 +26,7 @@ import {
 	formatRoleBadgeLabel,
 	resolvePostLoginRedirect,
 } from "#/lib/auth-role";
-import { getSessionFn } from "#/utils/auth.functions";
+import { getSessionFn } from "#/servers/auth.functions";
 import { getErrorMessage } from "#/utils/error";
 import { loginFormSchema } from "#/validation";
 

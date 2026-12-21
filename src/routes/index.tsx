@@ -10,7 +10,7 @@ import {
 	ShieldCheck,
 } from "lucide-react";
 import { isAdminRole, isTeacherRole } from "#/lib/auth-role";
-import { getSessionFn } from "#/utils/auth.functions";
+import { getSessionFn } from "#/servers/auth.functions";
 
 export const Route = createFileRoute("/")({
 	beforeLoad: async () => {

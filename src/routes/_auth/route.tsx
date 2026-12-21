@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { ArrowLeft, Mic, ShieldCheck } from "lucide-react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
-import { getSessionFn } from "#/utils/auth.functions";
+import { getSessionFn } from "#/servers/auth.functions";
 
 export const Route = createFileRoute("/_auth")({
 	beforeLoad: async () => {

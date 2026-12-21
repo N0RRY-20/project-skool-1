@@ -14,12 +14,12 @@ import {
 	Users,
 } from "lucide-react";
 import { DEFAULT_KKM } from "#/constants";
-import { countClassesSummaryFn } from "#/utils/classes.functions";
-import { countSchedulesSummaryFn } from "#/utils/schedules.functions";
-import { countStudentsSummaryFn } from "#/utils/students.functions";
-import { countSubjectsFn } from "#/utils/subjects.functions";
-import { countTeachersSummaryFn } from "#/utils/teachers.functions";
-import { countTeachingSessionsSummaryFn } from "#/utils/teaching-sessions.functions";
+import { countClassesSummaryFn } from "#/servers/classes.functions";
+import { countSchedulesSummaryFn } from "#/servers/schedules.functions";
+import { countStudentsSummaryFn } from "#/servers/students.functions";
+import { countSubjectsFn } from "#/servers/subjects.functions";
+import { countTeachersSummaryFn } from "#/servers/teachers.functions";
+import { countTeachingSessionsSummaryFn } from "#/servers/teaching-sessions.functions";
 
 const adminLayoutApi = getRouteApi("/admin");
 

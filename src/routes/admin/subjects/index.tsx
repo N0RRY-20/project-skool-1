@@ -12,14 +12,14 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
-import type { SubjectWithStats } from "#/types";
-import { getErrorMessage } from "#/utils/error";
 import {
 	createSubjectFn,
 	deleteSubjectFn,
 	listSubjectsFn,
 	updateSubjectFn,
-} from "#/utils/subjects.functions";
+} from "#/servers/subjects.functions";
+import type { SubjectWithStats } from "#/types";
+import { getErrorMessage } from "#/utils/error";
 import { subjectFormSchema } from "#/validation";
 
 export const Route = createFileRoute("/admin/subjects/")({

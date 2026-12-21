@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+	MAX_SESSION_AUDIO_SIZE_BYTES,
+	MAX_SESSION_AUDIO_SIZE_MB,
+} from "#/utils/audio";
 
 export const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -226,4 +230,53 @@ export type UpdateBehaviorLogInput = z.infer<typeof updateBehaviorLogSchema>;
 export type BehaviorLogIdInput = z.infer<typeof behaviorLogIdSchema>;
 export type CreateLessonTopicInput = z.infer<typeof createLessonTopicSchema>;
 export type UpdateLessonTopicInput = z.infer<typeof updateLessonTopicSchema>;
+export const requestSessionAudioUploadSchema = z.object({
+	fileName: z
+		.string()
+		.trim()
+		.min(1, "Nama berkas audio wajib diisi.")
+		.max(255, "Nama berkas audio maksimal 255 karakter."),
+	contentType: z
+		.string()
+		.trim()
+		.max(120, "Tipe konten terlalu panjang.")
+		.optional()
+		.default(""),
+	sizeBytes: z
+		.number({ error: "Ukuran berkas tidak valid." })
+		.int("Ukuran berkas harus berupa bilangan bulat.")
+		.positive("Berkas audio tidak boleh kosong.")
+		.max(
+			MAX_SESSION_AUDIO_SIZE_BYTES,
+			`Ukuran berkas melebihi batas maksimal ${MAX_SESSION_AUDIO_SIZE_MB} MB.`,
+		),
+});
+
+export const confirmSessionAudioUploadSchema = z.object({
+	key: z
+		.string()
+		.trim()
+		.min(1, "Object key audio wajib diisi.")
+		.max(512, "Object key audio terlalu panjang."),
+	contentType: z
+		.string()
+		.trim()
+		.max(120, "Tipe konten terlalu panjang.")
+		.optional()
+		.default(""),
+	durationSec: z
+		.number({ error: "Durasi audio tidak valid." })
+		.int("Durasi audio harus berupa detik bulat.")
+		.min(0, "Durasi audio tidak boleh negatif.")
+		.max(86400, "Durasi audio melebihi batas maksimum.")
+		.nullable()
+		.optional(),
+});
+
 export type LessonTopicIdInput = z.infer<typeof lessonTopicIdSchema>;
+export type RequestSessionAudioUploadInput = z.infer<
+	typeof requestSessionAudioUploadSchema
+>;
+export type ConfirmSessionAudioUploadInput = z.infer<
+	typeof confirmSessionAudioUploadSchema
+>;

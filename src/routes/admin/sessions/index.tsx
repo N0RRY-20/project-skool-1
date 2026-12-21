@@ -13,7 +13,7 @@ import {
 import { useMemo, useState } from "react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
 import { formatIndonesianDate, getSessionStatusLabel } from "#/constants";
-import { getAdminSessionsOverviewFn } from "#/utils/teaching-sessions.functions";
+import { getAdminSessionsOverviewFn } from "#/servers/teaching-sessions.functions";
 
 export const Route = createFileRoute("/admin/sessions/")({
 	loader: () => getAdminSessionsOverviewFn(),

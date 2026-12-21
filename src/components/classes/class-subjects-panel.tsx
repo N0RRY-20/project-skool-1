@@ -14,6 +14,11 @@ import {
 import { useState } from "react";
 import { DEFAULT_GRADING_CONFIG, GRADE_COMPONENT_OPTIONS } from "#/constants";
 import { formatRoleBadgeLabel } from "#/lib/auth-role";
+import {
+	createClassSubjectFn,
+	deleteClassSubjectFn,
+	updateClassSubjectFn,
+} from "#/servers/classes.functions";
 import type {
 	ClassRoomWithDetails,
 	ClassSubjectWithDetails,
@@ -21,11 +26,6 @@ import type {
 	TeacherOption,
 } from "#/types";
 import type { GradeComponentKey } from "#/types/db-json";
-import {
-	createClassSubjectFn,
-	deleteClassSubjectFn,
-	updateClassSubjectFn,
-} from "#/utils/classes.functions";
 import { getErrorMessage } from "#/utils/error";
 import { classSubjectFormSchema, classSubjectUpdateSchema } from "#/validation";
 

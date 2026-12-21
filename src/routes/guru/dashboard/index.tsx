@@ -17,18 +17,20 @@ import {
 	PlayCircle,
 	Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+	evaluateLiveScheduleDelay,
+	formatLateMinutesLabel,
 	formatScheduleTimeLabel,
 	getCurrentIsoDayOfWeek,
 	getScheduleDayLabel,
 	getSessionStatusLabel,
 	getTodayDateString,
 } from "#/constants";
+import { getMyTeacherWorkspaceFn } from "#/servers/schedules.functions";
+import { createTeachingSessionFn } from "#/servers/teaching-sessions.functions";
 import type { TeacherScheduleItem } from "#/types";
 import { getErrorMessage } from "#/utils/error";
-import { getMyTeacherWorkspaceFn } from "#/utils/schedules.functions";
-import { createTeachingSessionFn } from "#/utils/teaching-sessions.functions";
 
 const guruLayoutApi = getRouteApi("/guru");
 
@@ -51,6 +53,15 @@ function GuruDashboardPage() {
 	const createSession = useServerFn(createTeachingSessionFn);
 	const [busyScheduleId, setBusyScheduleId] = useState<number | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const [now, setNow] = useState<Date | null>(null);
+
+	useEffect(() => {
+		setNow(new Date());
+		const intervalId = window.setInterval(() => {
+			setNow(new Date());
+		}, 30_000);
+		return () => window.clearInterval(intervalId);
+	}, []);
 
 	const todayDate = getTodayDateString();
 	const todayIso = getCurrentIsoDayOfWeek();
@@ -278,6 +289,14 @@ function GuruDashboardPage() {
 						{todaySchedules.map((item) => {
 							const existing = data.todaySessionByScheduleId[item.id];
 							const isBusy = busyScheduleId === item.id;
+							const liveDelay =
+								!existing && now
+									? evaluateLiveScheduleDelay({
+											startTime: item.startTime,
+											endTime: item.endTime,
+											now,
+										})
+									: null;
 							return (
 								<article
 									key={item.id}
@@ -309,6 +328,26 @@ function GuruDashboardPage() {
 												</span>
 											)}
 										</div>
+
+										{liveDelay?.status === "ongoing_late" ? (
+											<output className="flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900">
+												<AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+												<span>
+													Terlambat{" "}
+													{formatLateMinutesLabel(liveDelay.lateMinutes)} dari
+													jam jadwal ({item.startTime}).
+												</span>
+											</output>
+										) : liveDelay?.status === "ended" ? (
+											<output className="flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] font-semibold text-red-900">
+												<AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-600" />
+												<span>
+													Jadwal sudah lewat{" "}
+													{formatLateMinutesLabel(liveDelay.lateMinutes)} (
+													{item.startTime}–{item.endTime}).
+												</span>
+											</output>
+										) : null}
 
 										<div>
 											<h3 className="text-base font-bold text-[var(--sea-ink)]">
