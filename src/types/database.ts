@@ -242,6 +242,9 @@ export interface TeachingSessionListItem {
 	sessionDate: string;
 	meetingNo: number | null;
 	sessionNotes: string | null;
+	hasAudio: boolean;
+	audioMime: string | null;
+	durationSec: number | null;
 	status: TeachingSession["status"];
 	approvedAt: Date | null;
 	createdAt: Date;
@@ -314,9 +317,30 @@ export interface SessionTopicItem {
 	updatedAt: Date;
 }
 
+export interface SessionAudioAccess {
+	key: string;
+	fileName: string;
+	contentType: string;
+	durationSec: number | null;
+	previewUrl: string;
+	downloadUrl: string;
+	expiresInSec: number;
+}
+
+export interface SessionAudioUploadRequestResult {
+	sessionId: number;
+	key: string;
+	fileName: string;
+	contentType: string;
+	putUrl: string;
+	expiresInSec: number;
+}
+
 export interface TeachingSessionDetailData {
 	session: TeachingSessionListItem;
 	canEdit: boolean;
+	audioAccess: SessionAudioAccess | null;
+	audioAccessError: string | null;
 	attendanceRows: SessionAttendanceRow[];
 	behaviorLogs: SessionBehaviorItem[];
 	lessonTopics: SessionTopicItem[];

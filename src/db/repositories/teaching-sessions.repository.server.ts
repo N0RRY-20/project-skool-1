@@ -1,4 +1,16 @@
-import { and, asc, count, desc, eq, inArray, max, or, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	count,
+	desc,
+	eq,
+	inArray,
+	isNull,
+	max,
+	ne,
+	or,
+	sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
 	formatScheduleTimeLabel,
@@ -216,6 +228,9 @@ async function assertCanAccessSession(
 	teacherId: string | null;
 	classSubjectTeacherId: string | null;
 	status: TeachingSession["status"];
+	audioPath: string | null;
+	audioMime: string | null;
+	durationSec: number | null;
 	canEdit: boolean;
 } | null> {
 	const [row] = await txOrDb
@@ -227,6 +242,9 @@ async function assertCanAccessSession(
 			teacherId: teachingSessions.teacherId,
 			classSubjectTeacherId: classSubjects.teacherId,
 			status: teachingSessions.status,
+			audioPath: teachingSessions.audioPath,
+			audioMime: teachingSessions.audioMime,
+			durationSec: teachingSessions.durationSec,
 		})
 		.from(teachingSessions)
 		.leftJoin(
@@ -308,6 +326,9 @@ async function hydrateSessionListItems(
 		sessionDate: string;
 		meetingNo: number | null;
 		sessionNotes: string | null;
+		audioPath: string | null;
+		audioMime: string | null;
+		durationSec: number | null;
 		status: TeachingSession["status"];
 		approvedAt: Date | null;
 		createdAt: Date;
@@ -467,6 +488,9 @@ async function hydrateSessionListItems(
 			sessionDate: row.sessionDate,
 			meetingNo: row.meetingNo,
 			sessionNotes: row.sessionNotes ?? null,
+			hasAudio: row.audioPath !== null,
+			audioMime: row.audioMime ?? null,
+			durationSec: row.durationSec ?? null,
 			status: row.status,
 			approvedAt: row.approvedAt ?? null,
 			createdAt: row.createdAt,
@@ -504,6 +528,9 @@ function buildSessionBaseSelect() {
 			sessionDate: teachingSessions.sessionDate,
 			meetingNo: teachingSessions.meetingNo,
 			sessionNotes: teachingSessions.sessionNotes,
+			audioPath: teachingSessions.audioPath,
+			audioMime: teachingSessions.audioMime,
+			durationSec: teachingSessions.durationSec,
 			status: teachingSessions.status,
 			approvedAt: teachingSessions.approvedAt,
 			createdAt: teachingSessions.createdAt,
@@ -953,6 +980,8 @@ export async function getTeachingSessionDetailData(
 	return {
 		session,
 		canEdit: access.canEdit,
+		audioAccess: null,
+		audioAccessError: null,
 		attendanceRows,
 		behaviorLogs: behaviorItems,
 		lessonTopics: topicItems,
@@ -1146,6 +1175,12 @@ export async function deleteTeachingSessionRecord(
 		if (access.status === "approved") {
 			throw new SessionDomainError(
 				"Pertemuan yang sudah disahkan tidak dapat langsung dihapus. Buka kembali terlebih dahulu bila benar-benar ingin menghapus.",
+			);
+		}
+
+		if (access.audioPath !== null) {
+			throw new SessionDomainError(
+				"Pertemuan ini masih memiliki rekaman suara tersimpan. Hapus rekaman suara terlebih dahulu jika ingin menghapus draf pertemuan.",
 			);
 		}
 
@@ -1562,6 +1597,185 @@ export async function deleteLessonTopicRecord(
 		return {
 			deleted: deleted.length > 0,
 			reason: deleted.length > 0 ? undefined : "not_found",
+		};
+	});
+}
+
+export interface SessionAudioDbRecord {
+	id: number;
+	status: TeachingSession["status"];
+	canEdit: boolean;
+	audioPath: string | null;
+	audioMime: string | null;
+	durationSec: number | null;
+}
+
+/**
+ * Mengambil metadata berkas audio milik sebuah pertemuan setelah memvalidasi izin baca/tulis.
+ */
+export async function getSessionAudioRecord(
+	sessionId: number,
+	actor: SessionActor,
+	mode: "read" | "write",
+): Promise<SessionAudioDbRecord | null> {
+	const access = await assertCanAccessSession(db, actor, sessionId, mode);
+	if (!access) {
+		return null;
+	}
+
+	return {
+		id: access.id,
+		status: access.status,
+		canEdit: access.canEdit,
+		audioPath: access.audioPath,
+		audioMime: access.audioMime,
+		durationSec: access.durationSec,
+	};
+}
+
+/**
+ * Menyimpan referensi berkas audio asli ke `teaching_sessions` secara atomik
+ * (bersifat immutable: hanya bila `audio_path` masih null dan sesi belum disahkan).
+ */
+export async function attachSessionAudioRecord(
+	input: {
+		sessionId: number;
+		audioPath: string;
+		audioMime: string;
+		durationSec: number | null;
+	},
+	actor: SessionActor,
+): Promise<SessionAudioDbRecord | null> {
+	return db.transaction(async (tx) => {
+		const access = await assertCanAccessSession(
+			tx,
+			actor,
+			input.sessionId,
+			"write",
+		);
+		if (!access) {
+			return null;
+		}
+
+		if (access.status === "approved") {
+			throw new SessionDomainError(
+				"Pertemuan sudah disahkan. Buka kembali pertemuan terlebih dahulu sebelum menyimpan rekaman suara.",
+			);
+		}
+
+		if (access.audioPath !== null) {
+			throw new SessionDomainError(
+				"Pertemuan ini sudah memiliki rekaman suara permanen yang tidak dapat ditimpa.",
+			);
+		}
+
+		const [updated] = await tx
+			.update(teachingSessions)
+			.set({
+				audioPath: input.audioPath,
+				audioMime: input.audioMime,
+				durationSec: input.durationSec,
+			})
+			.where(
+				and(
+					eq(teachingSessions.id, input.sessionId),
+					isNull(teachingSessions.audioPath),
+					ne(teachingSessions.status, "approved"),
+				),
+			)
+			.returning({
+				id: teachingSessions.id,
+				status: teachingSessions.status,
+				audioPath: teachingSessions.audioPath,
+				audioMime: teachingSessions.audioMime,
+				durationSec: teachingSessions.durationSec,
+			});
+
+		if (!updated) {
+			throw new SessionDomainError(
+				"Rekaman suara tidak dapat disimpan karena pertemuan sudah memiliki rekaman atau sudah disahkan.",
+			);
+		}
+
+		return {
+			...updated,
+			canEdit: access.canEdit,
+		};
+	});
+}
+
+/**
+ * Menghapus referensi berkas audio pada `teaching_sessions` secara atomik
+ * (hanya diizinkan saat sesi belum disahkan dan tidak sedang diproses).
+ */
+export async function clearSessionAudioRecord(
+	input: {
+		sessionId: number;
+		expectedAudioPath: string;
+	},
+	actor: SessionActor,
+): Promise<SessionAudioDbRecord | null> {
+	return db.transaction(async (tx) => {
+		const access = await assertCanAccessSession(
+			tx,
+			actor,
+			input.sessionId,
+			"write",
+		);
+		if (!access) {
+			return null;
+		}
+
+		if (access.status === "approved") {
+			throw new SessionDomainError(
+				"Pertemuan sudah disahkan. Buka kembali pertemuan terlebih dahulu sebelum menghapus rekaman suara.",
+			);
+		}
+
+		if (access.status === "processing") {
+			throw new SessionDomainError(
+				"Rekaman suara sedang diproses dan tidak dapat dihapus saat ini.",
+			);
+		}
+
+		if (access.audioPath === null) {
+			throw new SessionDomainError(
+				"Pertemuan ini tidak memiliki rekaman suara untuk dihapus.",
+			);
+		}
+
+		const [updated] = await tx
+			.update(teachingSessions)
+			.set({
+				audioPath: null,
+				audioMime: null,
+				durationSec: null,
+			})
+			.where(
+				and(
+					eq(teachingSessions.id, input.sessionId),
+					eq(teachingSessions.audioPath, input.expectedAudioPath),
+					ne(teachingSessions.status, "approved"),
+					ne(teachingSessions.status, "processing"),
+				),
+			)
+			.returning({
+				id: teachingSessions.id,
+				status: teachingSessions.status,
+				audioPath: teachingSessions.audioPath,
+				audioMime: teachingSessions.audioMime,
+				durationSec: teachingSessions.durationSec,
+			});
+
+		if (!updated) {
+			throw new SessionDomainError(
+				"Rekaman suara tidak dapat dihapus karena status pertemuan telah berubah.",
+			);
+		}
+
+		return {
+			...updated,
+			canEdit: access.canEdit,
 		};
 	});
 }

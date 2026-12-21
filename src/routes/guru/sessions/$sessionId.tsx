@@ -14,9 +14,11 @@ import {
 	CheckCircle2,
 	ClipboardList,
 	Clock,
+	Cloud,
 	HeartHandshake,
 	Mic,
 	Pencil,
+	RefreshCw,
 	RotateCcw,
 	Trash2,
 	UserRound,
@@ -26,6 +28,7 @@ import {
 import { useState } from "react";
 import { RouteErrorFallback } from "#/components/route-error-fallback";
 import { SessionAttendancePanel } from "#/components/sessions/session-attendance-panel";
+import { SessionAudioPlayer } from "#/components/sessions/session-audio-player";
 import { SessionBehaviorPanel } from "#/components/sessions/session-behavior-panel";
 import { SessionTopicsPanel } from "#/components/sessions/session-topics-panel";
 import { SessionVoiceRecorder } from "#/components/sessions/session-voice-recorder";
@@ -44,7 +47,8 @@ import {
 	reopenTeachingSessionFn,
 	updateTeachingSessionMetaFn,
 } from "#/servers/teaching-sessions.functions";
-import type { TeachingSessionDetailData } from "#/types";
+import type { SessionAudioAccess, TeachingSessionDetailData } from "#/types";
+import { formatAudioDuration } from "#/utils/audio";
 import { getErrorMessage } from "#/utils/error";
 import { updateTeachingSessionMetaSchema } from "#/validation";
 
@@ -192,6 +196,110 @@ function SessionDetailContent({
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+	const audioSourceKey = `${detail.audioAccess?.previewUrl ?? ""}|${detail.audioAccessError ?? ""}`;
+	const [audioOverride, setAudioOverride] = useState<{
+		sourceKey: string;
+		access: SessionAudioAccess | null;
+		error: string | null;
+	} | null>(null);
+	const [isRefreshingAudio, setIsRefreshingAudio] = useState(false);
+	const [confirmDeleteAudio, setConfirmDeleteAudio] = useState(false);
+	const [isDeletingAudio, setIsDeletingAudio] = useState(false);
+
+	const activeOverride =
+		audioOverride?.sourceKey === audioSourceKey ? audioOverride : null;
+	const activeAudioAccess = activeOverride
+		? activeOverride.access
+		: detail.audioAccess;
+	const activeAudioError = activeOverride
+		? activeOverride.error
+		: detail.audioAccessError;
+
+	async function handleRefreshAudioAccess() {
+		setIsRefreshingAudio(true);
+		handleFeedback("clear");
+		try {
+			const response = await fetch(`/api/sessions/${session.id}/audio`);
+			const payload = (await response.json().catch(() => null)) as
+				| SessionAudioAccess
+				| { error?: string }
+				| null;
+			if (!response.ok || !payload || !("previewUrl" in payload)) {
+				const errMsg =
+					payload && "error" in payload && payload.error
+						? payload.error
+						: `Gagal memuat ulang tautan audio (HTTP ${response.status}).`;
+				setAudioOverride({
+					sourceKey: audioSourceKey,
+					access: null,
+					error: errMsg,
+				});
+				handleFeedback("error", errMsg);
+				return;
+			}
+			setAudioOverride({
+				sourceKey: audioSourceKey,
+				access: payload,
+				error: null,
+			});
+			handleFeedback("success", "Tautan pemutaran Cloudflare R2 diperbarui.");
+		} catch (error) {
+			const errMsg = getErrorMessage(
+				error,
+				"Gagal memuat ulang tautan audio dari server.",
+			);
+			setAudioOverride({
+				sourceKey: audioSourceKey,
+				access: null,
+				error: errMsg,
+			});
+			handleFeedback("error", errMsg);
+		} finally {
+			setIsRefreshingAudio(false);
+		}
+	}
+
+	async function handleAudioUploaded() {
+		setAudioOverride(null);
+		setConfirmDeleteAudio(false);
+		await router.invalidate({ sync: true });
+	}
+
+	async function handleDeleteAudio() {
+		setIsDeletingAudio(true);
+		handleFeedback("clear");
+		try {
+			const response = await fetch(`/api/sessions/${session.id}/audio`, {
+				method: "DELETE",
+			});
+			const payload = (await response.json().catch(() => null)) as {
+				sessionId?: number;
+				error?: string;
+			} | null;
+			if (!response.ok) {
+				const errMsg =
+					payload?.error ??
+					`Gagal menghapus rekaman suara (HTTP ${response.status}).`;
+				handleFeedback("error", errMsg);
+				return;
+			}
+			setConfirmDeleteAudio(false);
+			setAudioOverride(null);
+			await router.invalidate({ sync: true });
+			handleFeedback(
+				"success",
+				"Rekaman suara berhasil dihapus. Anda dapat merekam atau mengunggah file baru.",
+			);
+		} catch (error) {
+			handleFeedback(
+				"error",
+				getErrorMessage(error, "Gagal menghapus rekaman suara dari server."),
+			);
+		} finally {
+			setIsDeletingAudio(false);
+		}
+	}
 
 	function handleFeedback(
 		type: "error" | "success" | "clear",
@@ -432,7 +540,11 @@ function SessionDetailContent({
 											className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--lagoon-deep)] bg-[var(--chip-bg)] px-3 py-2 text-xs font-semibold text-[var(--lagoon-deep)] hover:bg-[var(--link-bg-hover)] cursor-pointer"
 										>
 											<Mic className="h-3.5 w-3.5" />
-											<span>Rekam / Unggah Suara</span>
+											<span>
+												{session.hasAudio
+													? "Putar Rekaman"
+													: "Rekam / Unggah Suara"}
+											</span>
 										</button>
 									) : null}
 
@@ -456,7 +568,17 @@ function SessionDetailContent({
 										<span>{isBusy ? "Memproses..." : "Sahkan Pertemuan"}</span>
 									</button>
 
-									{confirmDelete ? (
+									{session.hasAudio ? (
+										<button
+											type="button"
+											disabled
+											title="Hapus rekaman suara di tab Rekaman Suara terlebih dahulu jika ingin menghapus draf pertemuan."
+											className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 opacity-50 cursor-not-allowed"
+										>
+											<Trash2 className="h-3.5 w-3.5" />
+											<span>Hapus Draf</span>
+										</button>
+									) : confirmDelete ? (
 										<div className="inline-flex items-center gap-1.5">
 											<button
 												type="button"
@@ -608,7 +730,13 @@ function SessionDetailContent({
 						}`}
 					>
 						<Mic className="h-4 w-4" />
-						<span>Rekaman Suara</span>
+						<span>
+							{session.hasAudio
+								? session.durationSec !== null
+									? `Rekaman Suara (${formatAudioDuration(session.durationSec)})`
+									: "Rekaman Suara (Tersimpan)"
+								: "Rekaman Suara"}
+						</span>
 					</button>
 
 					<button
@@ -704,10 +832,117 @@ function SessionDetailContent({
 			) : null}
 
 			{activeTab === "audio" ? (
-				canEdit && !isApproved ? (
+				session.hasAudio ? (
+					<section
+						aria-label="Rekaman Suara Tersimpan di Cloudflare R2"
+						className="island-shell rounded-2xl p-6 space-y-4"
+					>
+						<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+							<div className="space-y-1">
+								<h2 className="text-lg font-bold text-[var(--sea-ink)] flex items-center gap-2">
+									<Cloud className="h-5 w-5 text-[var(--lagoon-deep)]" />
+									<span>Rekaman Suara Tersimpan</span>
+								</h2>
+								<p className="text-xs text-[var(--sea-ink-soft)]">
+									{canEdit && !isApproved
+										? "Rekaman suara tersimpan di cloud dan dapat diputar atau diunduh kembali. Jika rekaman keliru, hapus rekaman di bawah untuk merekam ulang sebelum pertemuan disahkan."
+										: "Rekaman suara tersimpan di cloud dan dapat diputar atau diunduh kembali."}
+								</p>
+							</div>
+							<span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
+								<Cloud className="h-3.5 w-3.5" />
+								<span>Tersimpan di Cloud</span>
+							</span>
+						</div>
+
+						{activeAudioAccess ? (
+							<SessionAudioPlayer
+								src={activeAudioAccess.previewUrl}
+								downloadUrl={activeAudioAccess.downloadUrl}
+								title={activeAudioAccess.fileName}
+								mimeType={activeAudioAccess.contentType}
+								initialDurationSec={
+									activeAudioAccess.durationSec ?? session.durationSec
+								}
+								badgeLabel="Cloudflare R2"
+								onRefreshUrl={() => void handleRefreshAudioAccess()}
+								isRefreshingUrl={isRefreshingAudio}
+							/>
+						) : (
+							<div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-5 space-y-3 text-sm text-amber-950">
+								<div className="flex items-start gap-2.5">
+									<AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+									<p className="text-xs leading-relaxed">
+										{activeAudioError ??
+											"Tautan pemutaran Cloudflare R2 belum tersedia saat ini."}
+									</p>
+								</div>
+								<button
+									type="button"
+									disabled={isRefreshingAudio}
+									onClick={() => void handleRefreshAudioAccess()}
+									className="inline-flex items-center gap-2 rounded-xl border border-amber-400 bg-white px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 cursor-pointer"
+								>
+									<RefreshCw
+										className={`h-3.5 w-3.5 ${isRefreshingAudio ? "animate-spin" : ""}`}
+									/>
+									<span>
+										{isRefreshingAudio
+											? "Memuat ulang..."
+											: "Muat Ulang Tautan Audio"}
+									</span>
+								</button>
+							</div>
+						)}
+
+						{canEdit && !isApproved ? (
+							<div className="flex flex-col gap-3 rounded-2xl border border-[var(--line)] bg-[var(--chip-bg)] p-4 sm:flex-row sm:items-center sm:justify-between">
+								<p className="text-xs text-[var(--sea-ink-soft)]">
+									{confirmDeleteAudio
+										? "Rekaman akan dihapus dari penyimpanan cloud agar Anda bisa merekam ulang."
+										: "Salah rekam atau file keliru? Anda masih dapat menghapus rekaman selama pertemuan belum disahkan."}
+								</p>
+								{confirmDeleteAudio ? (
+									<div className="flex flex-wrap items-center gap-2 shrink-0">
+										<button
+											type="button"
+											disabled={isDeletingAudio}
+											onClick={() => void handleDeleteAudio()}
+											className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+										>
+											<Trash2 className="h-3.5 w-3.5" />
+											<span>
+												{isDeletingAudio ? "Menghapus..." : "Ya, Hapus Rekaman"}
+											</span>
+										</button>
+										<button
+											type="button"
+											disabled={isDeletingAudio}
+											onClick={() => setConfirmDeleteAudio(false)}
+											className="rounded-xl border border-[var(--line)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--sea-ink)] hover:bg-[var(--link-bg-hover)] disabled:opacity-60 cursor-pointer"
+										>
+											Batal
+										</button>
+									</div>
+								) : (
+									<button
+										type="button"
+										disabled={isDeletingAudio}
+										onClick={() => setConfirmDeleteAudio(true)}
+										className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60 cursor-pointer"
+									>
+										<Trash2 className="h-3.5 w-3.5" />
+										<span>Hapus Rekaman</span>
+									</button>
+								)}
+							</div>
+						) : null}
+					</section>
+				) : canEdit && !isApproved ? (
 					<SessionVoiceRecorder
 						sessionId={session.id}
 						onFeedback={handleFeedback}
+						onUploaded={handleAudioUploaded}
 					/>
 				) : (
 					<section className="island-shell rounded-2xl p-8 text-center space-y-2">

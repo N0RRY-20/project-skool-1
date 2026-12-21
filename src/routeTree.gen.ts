@@ -30,6 +30,7 @@ import { Route as GuruDashboardIndexRouteImport } from './routes/guru/dashboard/
 import { Route as GuruSchedulesIndexRouteImport } from './routes/guru/schedules/index'
 import { Route as GuruSessionsIndexRouteImport } from './routes/guru/sessions/index'
 import { Route as GuruSessionsSessionIdRouteImport } from './routes/guru/sessions/$sessionId'
+import { Route as ApiSessionsSessionIdAudioRouteImport } from './routes/api/sessions/$sessionId/audio'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -135,6 +136,12 @@ const GuruSessionsSessionIdRoute = GuruSessionsSessionIdRouteImport.update({
   path: '/sessions/$sessionId',
   getParentRoute: () => GuruRouteRoute,
 } as any)
+const ApiSessionsSessionIdAudioRoute =
+  ApiSessionsSessionIdAudioRouteImport.update({
+    id: '/api/sessions/$sessionId/audio',
+    path: '/api/sessions/$sessionId/audio',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/guru/dashboard/': typeof GuruDashboardIndexRoute
   '/guru/schedules/': typeof GuruSchedulesIndexRoute
   '/guru/sessions/': typeof GuruSessionsIndexRoute
+  '/api/sessions/$sessionId/audio': typeof ApiSessionsSessionIdAudioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -177,6 +185,7 @@ export interface FileRoutesByTo {
   '/guru/dashboard': typeof GuruDashboardIndexRoute
   '/guru/schedules': typeof GuruSchedulesIndexRoute
   '/guru/sessions': typeof GuruSessionsIndexRoute
+  '/api/sessions/$sessionId/audio': typeof ApiSessionsSessionIdAudioRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -201,6 +210,7 @@ export interface FileRoutesById {
   '/guru/dashboard/': typeof GuruDashboardIndexRoute
   '/guru/schedules/': typeof GuruSchedulesIndexRoute
   '/guru/sessions/': typeof GuruSessionsIndexRoute
+  '/api/sessions/$sessionId/audio': typeof ApiSessionsSessionIdAudioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/guru/dashboard/'
     | '/guru/schedules/'
     | '/guru/sessions/'
+    | '/api/sessions/$sessionId/audio'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -245,6 +256,7 @@ export interface FileRouteTypes {
     | '/guru/dashboard'
     | '/guru/schedules'
     | '/guru/sessions'
+    | '/api/sessions/$sessionId/audio'
   id:
     | '__root__'
     | '/'
@@ -268,6 +280,7 @@ export interface FileRouteTypes {
     | '/guru/dashboard/'
     | '/guru/schedules/'
     | '/guru/sessions/'
+    | '/api/sessions/$sessionId/audio'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -276,6 +289,7 @@ export interface RootRouteChildren {
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   GuruRouteRoute: typeof GuruRouteRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiSessionsSessionIdAudioRoute: typeof ApiSessionsSessionIdAudioRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -427,6 +441,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuruSessionsSessionIdRouteImport
       parentRoute: typeof GuruRouteRoute
     }
+    '/api/sessions/$sessionId/audio': {
+      id: '/api/sessions/$sessionId/audio'
+      path: '/api/sessions/$sessionId/audio'
+      fullPath: '/api/sessions/$sessionId/audio'
+      preLoaderRoute: typeof ApiSessionsSessionIdAudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -498,6 +519,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRouteRoute: AdminRouteRouteWithChildren,
   GuruRouteRoute: GuruRouteRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiSessionsSessionIdAudioRoute: ApiSessionsSessionIdAudioRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

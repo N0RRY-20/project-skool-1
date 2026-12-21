@@ -1,9 +1,11 @@
 import {
 	AlertCircle,
 	Clock,
+	Download,
 	FileAudio,
 	Pause,
 	Play,
+	RefreshCw,
 	RotateCcw,
 	RotateCw,
 	Volume2,
@@ -24,10 +26,17 @@ interface SessionAudioPlayerProps {
 	fileSizeBytes?: number | null;
 	initialDurationSec?: number | null;
 	badgeLabel?: string;
+	downloadUrl?: string | null;
+	onRefreshUrl?: () => void;
+	isRefreshingUrl?: boolean;
 	seekRequest?: AudioSeekRequest | null;
 }
 
 const SPEED_OPTIONS = [1, 1.25, 1.5, 2] as const;
+
+function getFiniteMediaDuration(el: HTMLAudioElement): number | null {
+	return Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
+}
 
 export function SessionAudioPlayer({
 	src,
@@ -36,10 +45,14 @@ export function SessionAudioPlayer({
 	fileSizeBytes,
 	initialDurationSec,
 	badgeLabel = "Pratinjau Lokal",
+	downloadUrl,
+	onRefreshUrl,
+	isRefreshingUrl = false,
 	seekRequest,
 }: SessionAudioPlayerProps) {
 	const audioRef = useRef<HTMLAudioElement | null>(null);
 	const pendingSeekRef = useRef<number | null>(null);
+	const playbackRateRef = useRef<number>(1);
 
 	const [isPlaying, setIsPlaying] = useState(false);
 	const [currentTime, setCurrentTime] = useState(0);
@@ -60,10 +73,45 @@ export function SessionAudioPlayer({
 		setPlayerError(null);
 		setActiveEvidenceLabel(null);
 		if (el && src) {
-			el.playbackRate = playbackRate;
+			el.playbackRate = playbackRateRef.current;
 			el.load();
 		}
-	}, [src, initialDurationSec, playbackRate]);
+	}, [src, initialDurationSec]);
+
+	// Sinkronkan kecepatan putar tanpa memuat ulang audio.
+	useEffect(() => {
+		playbackRateRef.current = playbackRate;
+		if (audioRef.current) {
+			audioRef.current.playbackRate = playbackRate;
+		}
+	}, [playbackRate]);
+
+	// Perbarui posisi slider lebih halus saat audio diputar (termasuk rekaman pendek WebM).
+	useEffect(() => {
+		if (!isPlaying) return;
+		let rafId = 0;
+		let lastUpdatedMs = 0;
+
+		const tick = (nowMs: number) => {
+			const el = audioRef.current;
+			if (!el) return;
+			if (nowMs - lastUpdatedMs >= 50) {
+				lastUpdatedMs = nowMs;
+				const nextTime = el.currentTime;
+				setCurrentTime(nextTime);
+				const finiteDur = getFiniteMediaDuration(el);
+				if (finiteDur !== null) {
+					setDuration(finiteDur);
+				} else if (nextTime > 0) {
+					setDuration((prev) => (nextTime > prev ? nextTime : prev));
+				}
+			}
+			rafId = requestAnimationFrame(tick);
+		};
+
+		rafId = requestAnimationFrame(tick);
+		return () => cancelAnimationFrame(rafId);
+	}, [isPlaying]);
 
 	// Mendukung permintaan lompat detik (mis. bukti absensi/akhlak di tahap berikutnya).
 	useEffect(() => {
@@ -115,6 +163,10 @@ export function SessionAudioPlayer({
 		if (!el) return;
 		setPlayerError(null);
 		if (el.paused) {
+			if (el.ended) {
+				el.currentTime = 0;
+				setCurrentTime(0);
+			}
 			void el.play().catch(() => {
 				setPlayerError(
 					"Audio tidak dapat diputar. Pastikan format berkas didukung oleh browser Anda.",
@@ -163,14 +215,43 @@ export function SessionAudioPlayer({
 				src={src}
 				preload="metadata"
 				onLoadedMetadata={handleLoadedMetadata}
+				onDurationChange={() => {
+					const el = audioRef.current;
+					if (!el) return;
+					const finiteDur = getFiniteMediaDuration(el);
+					if (finiteDur !== null) {
+						setDuration(finiteDur);
+					}
+				}}
 				onTimeUpdate={() => {
-					if (audioRef.current) {
-						setCurrentTime(audioRef.current.currentTime);
+					const el = audioRef.current;
+					if (!el) return;
+					const nextTime = el.currentTime;
+					setCurrentTime(nextTime);
+					const finiteDur = getFiniteMediaDuration(el);
+					if (finiteDur !== null) {
+						setDuration(finiteDur);
+					} else if (nextTime > 0) {
+						setDuration((prev) => (nextTime > prev ? nextTime : prev));
 					}
 				}}
 				onPlay={() => setIsPlaying(true)}
 				onPause={() => setIsPlaying(false)}
-				onEnded={() => setIsPlaying(false)}
+				onEnded={() => {
+					const el = audioRef.current;
+					const finiteDur = el ? getFiniteMediaDuration(el) : null;
+					const finalTime =
+						el && Number.isFinite(el.currentTime) && el.currentTime > 0
+							? el.currentTime
+							: 0;
+					const endDuration =
+						finiteDur ?? (finalTime > 0 ? finalTime : effectiveDuration);
+					if (endDuration > 0) {
+						setDuration(endDuration);
+						setCurrentTime(endDuration);
+					}
+					setIsPlaying(false);
+				}}
 				onError={() =>
 					setPlayerError(
 						"Gagal memuat audio. Pastikan berkas tidak rusak dan formatnya didukung browser.",
@@ -202,9 +283,37 @@ export function SessionAudioPlayer({
 					</div>
 				</div>
 
-				<span className="inline-flex shrink-0 items-center self-start sm:self-center rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1 text-[11px] font-bold text-[var(--lagoon-deep)]">
-					{badgeLabel}
-				</span>
+				<div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+					{downloadUrl ? (
+						<a
+							href={downloadUrl}
+							rel="noopener noreferrer"
+							className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-white px-3 py-1.5 text-[11px] font-semibold text-[var(--sea-ink)] no-underline hover:bg-[var(--link-bg-hover)]"
+						>
+							<Download className="h-3.5 w-3.5 text-[var(--lagoon-deep)]" />
+							<span>Unduh Audio Asli</span>
+						</a>
+					) : null}
+
+					{onRefreshUrl ? (
+						<button
+							type="button"
+							disabled={isRefreshingUrl}
+							onClick={onRefreshUrl}
+							aria-label="Perbarui tautan audio"
+							title="Perbarui tautan presigned audio"
+							className="inline-flex items-center justify-center rounded-xl border border-[var(--line)] bg-white p-1.5 text-[var(--lagoon-deep)] hover:bg-[var(--link-bg-hover)] disabled:opacity-50 cursor-pointer"
+						>
+							<RefreshCw
+								className={`h-3.5 w-3.5 ${isRefreshingUrl ? "animate-spin" : ""}`}
+							/>
+						</button>
+					) : null}
+
+					<span className="inline-flex shrink-0 items-center rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1 text-[11px] font-bold text-[var(--lagoon-deep)]">
+						{badgeLabel}
+					</span>
+				</div>
 			</div>
 
 			{activeEvidenceLabel ? (
@@ -217,10 +326,23 @@ export function SessionAudioPlayer({
 			{playerError ? (
 				<div
 					role="alert"
-					className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2 text-xs text-red-900"
+					className="flex flex-wrap items-start gap-2 rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2 text-xs text-red-900"
 				>
 					<AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-red-600" />
-					<span>{playerError}</span>
+					<span className="flex-1 min-w-[180px]">{playerError}</span>
+					{onRefreshUrl ? (
+						<button
+							type="button"
+							disabled={isRefreshingUrl}
+							onClick={onRefreshUrl}
+							className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50 cursor-pointer"
+						>
+							<RefreshCw
+								className={`h-3 w-3 ${isRefreshingUrl ? "animate-spin" : ""}`}
+							/>
+							<span>{isRefreshingUrl ? "Memuat..." : "Muat Ulang Tautan"}</span>
+						</button>
+					) : null}
 				</div>
 			) : null}
 
@@ -268,11 +390,12 @@ export function SessionAudioPlayer({
 						type="range"
 						min={0}
 						max={effectiveDuration > 0 ? effectiveDuration : 1}
-						step={0.5}
-						value={Math.min(
-							currentTime,
-							effectiveDuration > 0 ? effectiveDuration : 1,
-						)}
+						step="any"
+						value={
+							effectiveDuration > 0
+								? Math.min(currentTime, effectiveDuration)
+								: 0
+						}
 						onChange={(e) => handleSliderChange(Number(e.target.value))}
 						aria-label="Posisi pemutaran audio"
 						className="flex-1 accent-[var(--lagoon-deep)] cursor-pointer"

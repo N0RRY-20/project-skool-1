@@ -22,6 +22,7 @@ import {
 	ServiceError,
 	throwIfDomainError,
 } from "#/services/service-error.server";
+import { getSessionAudioAccessService } from "#/services/session-audio.service.server";
 import type {
 	AdminSessionsOverviewData,
 	LessonTopic,
@@ -63,7 +64,25 @@ export async function getTeachingSessionDetailService(
 	actor: SessionActor,
 ): Promise<TeachingSessionDetailData | null> {
 	try {
-		return await getTeachingSessionDetailData(sessionId, actor);
+		const detail = await getTeachingSessionDetailData(sessionId, actor);
+		if (!detail || !detail.session.hasAudio) {
+			return detail;
+		}
+
+		const audioResult = await getSessionAudioAccessService(sessionId, actor);
+		if (audioResult.ok) {
+			return {
+				...detail,
+				audioAccess: audioResult.data,
+				audioAccessError: null,
+			};
+		}
+
+		return {
+			...detail,
+			audioAccess: null,
+			audioAccessError: audioResult.error,
+		};
 	} catch (error) {
 		throwIfDomainError(resolveSessionConstraintError(error), 403, "FORBIDDEN");
 		throw error;

@@ -1,3 +1,24 @@
+export const MAX_SESSION_AUDIO_SIZE_MB = 100;
+export const MAX_SESSION_AUDIO_SIZE_BYTES =
+	MAX_SESSION_AUDIO_SIZE_MB * 1024 * 1024;
+
+export const ALLOWED_SESSION_AUDIO_MIME_TYPES = [
+	"audio/webm",
+	"audio/ogg",
+	"audio/opus",
+	"audio/mp4",
+	"audio/mpeg",
+	"audio/wav",
+	"audio/aac",
+	"audio/flac",
+	"audio/3gpp",
+	"audio/3gpp2",
+] as const;
+
+const ALLOWED_SESSION_AUDIO_MIME_SET = new Set<string>(
+	ALLOWED_SESSION_AUDIO_MIME_TYPES,
+);
+
 /**
  * Memformat durasi detik menjadi `MM:SS` atau `HH:MM:SS` jika >= 1 jam.
  */
@@ -175,4 +196,71 @@ export function extractAudioDurationFromBlob(
 		audio.addEventListener("error", handleError);
 		audio.src = objectUrl;
 	});
+}
+
+/**
+ * Memeriksa apakah MIME type (setelah dinormalisasi) termasuk format audio yang diizinkan.
+ */
+export function isAllowedSessionAudioMime(mimeType: string): boolean {
+	return ALLOWED_SESSION_AUDIO_MIME_SET.has(normalizeBaseAudioMime(mimeType));
+}
+
+/**
+ * Menebak MIME type audio dari ekstensi nama berkas bila browser tidak mengisinya.
+ */
+export function inferAudioMimeFromFileName(fileName: string): string | null {
+	const base = fileName.split(/[?#]/)[0]?.trim().toLowerCase() ?? "";
+	const dotIndex = base.lastIndexOf(".");
+	if (dotIndex < 0 || dotIndex === base.length - 1) {
+		return null;
+	}
+
+	const ext = base.slice(dotIndex);
+	switch (ext) {
+		case ".webm":
+			return "audio/webm";
+		case ".ogg":
+		case ".opus":
+			return "audio/ogg";
+		case ".m4a":
+		case ".mp4":
+			return "audio/mp4";
+		case ".mp3":
+			return "audio/mpeg";
+		case ".wav":
+			return "audio/wav";
+		case ".aac":
+			return "audio/aac";
+		case ".flac":
+			return "audio/flac";
+		case ".3gp":
+			return "audio/3gpp";
+		case ".3g2":
+			return "audio/3gpp2";
+		default:
+			return null;
+	}
+}
+
+/**
+ * Menentukan MIME type final audio untuk presigning & validasi server/client.
+ * Jika MIME kosong atau `application/octet-stream`, mencoba inferensi dari ekstensi nama berkas.
+ */
+export function resolveUploadAudioMime(
+	rawMime: string | null | undefined,
+	fileName: string,
+): string {
+	const normalized = normalizeBaseAudioMime(rawMime ?? "");
+	if (ALLOWED_SESSION_AUDIO_MIME_SET.has(normalized)) {
+		return normalized;
+	}
+
+	if (!normalized || normalized === "application/octet-stream") {
+		const inferred = inferAudioMimeFromFileName(fileName);
+		if (inferred) {
+			return inferred;
+		}
+	}
+
+	return normalized || "application/octet-stream";
 }

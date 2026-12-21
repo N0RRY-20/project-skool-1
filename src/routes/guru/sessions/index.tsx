@@ -34,6 +34,7 @@ import {
 	getTeacherSessionsOverviewFn,
 } from "#/servers/teaching-sessions.functions";
 import type { TeacherTodayScheduleWithSession } from "#/types";
+import { formatAudioDuration } from "#/utils/audio";
 import { getErrorMessage } from "#/utils/error";
 import { createTeachingSessionSchema } from "#/validation";
 
@@ -808,6 +809,15 @@ function GuruSessionsPage() {
 												<BookText className="h-3 w-3 text-[var(--palm)]" />
 												Materi: {item.topicCount}
 											</span>
+											{item.hasAudio ? (
+												<span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">
+													<Mic className="h-3 w-3" />
+													Rekaman
+													{item.durationSec !== null
+														? ` ${formatAudioDuration(item.durationSec)}`
+														: ""}
+												</span>
+											) : null}
 										</div>
 									</article>
 								);

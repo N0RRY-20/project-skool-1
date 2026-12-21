@@ -1,36 +1,105 @@
 import {
 	CloudUpload,
 	Download,
-	Info,
+	Loader2,
 	Mic,
 	Pause,
 	Play,
 	RotateCcw,
+	ShieldCheck,
 	Square,
 	UploadCloud,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SessionAudioPlayer } from "#/components/sessions/session-audio-player";
+import type {
+	SessionAudioAccess,
+	SessionAudioUploadRequestResult,
+} from "#/types";
 import {
 	extractAudioDurationFromBlob,
 	formatAudioDuration,
 	formatFileSize,
 	getAudioFileExtensionFromMime,
+	isAllowedSessionAudioMime,
+	MAX_SESSION_AUDIO_SIZE_BYTES,
+	MAX_SESSION_AUDIO_SIZE_MB,
 	normalizeBaseAudioMime,
 	pickSupportedRecorderMimeType,
+	resolveUploadAudioMime,
 } from "#/utils/audio";
 import { getErrorMessage } from "#/utils/error";
 
 type RecorderMode = "record" | "upload";
 type RecorderPhase = "idle" | "recording" | "paused" | "preview";
+type UploadPhase = "idle" | "preparing" | "uploading" | "confirming";
 type BitratePreset = 24000 | 48000;
 
 interface SessionVoiceRecorderProps {
 	sessionId: number;
 	onFeedback: (type: "error" | "success" | "clear", message?: string) => void;
+	onUploaded: () => Promise<void> | void;
 }
 
-const MAX_LOCAL_FILE_MB = 100;
+class R2CorsOrNetworkError extends Error {
+	constructor() {
+		super(
+			"Gagal mengunggah langsung ke Cloudflare R2. Kemungkinan koneksi terputus atau CORS policy pada bucket R2 belum mengizinkan origin aplikasi ini dan method PUT. Rekaman lokal Anda tetap aman — silakan unduh cadangan lokal atau periksa pengaturan CORS bucket R2.",
+		);
+		this.name = "R2CorsOrNetworkError";
+	}
+}
+
+function uploadBlobToPresignedUrl(
+	putUrl: string,
+	blob: Blob,
+	contentType: string,
+	onProgress: (percent: number) => void,
+	onXhrCreated: (xhr: XMLHttpRequest | null) => void,
+): Promise<void> {
+	return new Promise((resolve, reject) => {
+		const xhr = new XMLHttpRequest();
+		onXhrCreated(xhr);
+		xhr.open("PUT", putUrl, true);
+		xhr.setRequestHeader("Content-Type", contentType);
+
+		xhr.upload.onprogress = (event) => {
+			if (event.lengthComputable && event.total > 0) {
+				const percent = Math.min(
+					100,
+					Math.round((event.loaded / event.total) * 100),
+				);
+				onProgress(percent);
+			}
+		};
+
+		xhr.onload = () => {
+			onXhrCreated(null);
+			if (xhr.status >= 200 && xhr.status < 300) {
+				onProgress(100);
+				resolve();
+				return;
+			}
+			reject(
+				new Error(
+					`Cloudflare R2 menolak unggahan (HTTP ${xhr.status}). Pastikan kredensial dan header Content-Type sesuai.`,
+				),
+			);
+		};
+
+		xhr.onerror = () => {
+			onXhrCreated(null);
+			reject(new R2CorsOrNetworkError());
+		};
+
+		xhr.onabort = () => {
+			onXhrCreated(null);
+			reject(new Error("Unggahan audio dibatalkan."));
+		};
+
+		xhr.send(blob);
+	});
+}
 
 const LEVEL_BAR_IDS = [
 	"bar-01",
@@ -56,9 +125,12 @@ const INITIAL_LEVELS = LEVEL_BAR_IDS.map(() => 0.12);
 export function SessionVoiceRecorder({
 	sessionId,
 	onFeedback,
+	onUploaded,
 }: SessionVoiceRecorderProps) {
 	const [mode, setMode] = useState<RecorderMode>("record");
 	const [phase, setPhase] = useState<RecorderPhase>("idle");
+	const [uploadPhase, setUploadPhase] = useState<UploadPhase>("idle");
+	const [uploadProgress, setUploadProgress] = useState(0);
 	const [bitrate, setBitrate] = useState<BitratePreset>(24000);
 	const [elapsedSec, setElapsedSec] = useState(0);
 	const [recordedBytesEstimate, setRecordedBytesEstimate] = useState(0);
@@ -85,6 +157,7 @@ export function SessionVoiceRecorder({
 	const segmentStartMsRef = useRef<number | null>(null);
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const previewUrlRef = useRef<string | null>(null);
+	const xhrRef = useRef<XMLHttpRequest | null>(null);
 
 	const isRecordingUnsupported = useMemo(() => {
 		if (typeof window === "undefined") return false;
@@ -132,6 +205,10 @@ export function SessionVoiceRecorder({
 
 	useEffect(() => {
 		return () => {
+			if (xhrRef.current) {
+				xhrRef.current.abort();
+				xhrRef.current = null;
+			}
 			if (
 				mediaRecorderRef.current &&
 				mediaRecorderRef.current.state !== "inactive"
@@ -152,6 +229,7 @@ export function SessionVoiceRecorder({
 			phase === "recording" ||
 			phase === "paused" ||
 			phase === "preview" ||
+			uploadPhase !== "idle" ||
 			selectedBlob !== null;
 		if (!shouldWarn) {
 			return;
@@ -160,12 +238,12 @@ export function SessionVoiceRecorder({
 		const handleBeforeUnload = (event: BeforeUnloadEvent) => {
 			event.preventDefault();
 			event.returnValue =
-				"Rekaman suara masih tersimpan sementara di browser. Yakin ingin meninggalkan halaman ini?";
+				"Rekaman suara masih tersimpan sementara atau sedang diunggah. Yakin ingin meninggalkan halaman ini?";
 		};
 
 		window.addEventListener("beforeunload", handleBeforeUnload);
 		return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-	}, [phase, selectedBlob]);
+	}, [phase, uploadPhase, selectedBlob]);
 
 	function startVisualizerLoop() {
 		const analyser = analyserRef.current;
@@ -302,7 +380,7 @@ export function SessionVoiceRecorder({
 				setPhase("preview");
 				onFeedback(
 					"success",
-					"Rekaman selesai dan siap diputar sebagai pratinjau lokal. Anda dapat mengunduh cadangan lokal ke perangkat.",
+					"Rekaman selesai dan siap diputar. Tekan Simpan ke Cloudflare R2 untuk menyimpan rekaman.",
 				);
 			};
 
@@ -401,15 +479,23 @@ export function SessionVoiceRecorder({
 		if (!file) return;
 		onFeedback("clear");
 
-		const maxBytes = MAX_LOCAL_FILE_MB * 1024 * 1024;
 		if (file.size <= 0) {
 			onFeedback("error", "Berkas audio yang dipilih kosong.");
 			return;
 		}
-		if (file.size > maxBytes) {
+		if (file.size > MAX_SESSION_AUDIO_SIZE_BYTES) {
 			onFeedback(
 				"error",
-				`Ukuran berkas melebihi batas maksimal ${MAX_LOCAL_FILE_MB} MB.`,
+				`Ukuran berkas melebihi batas maksimal ${MAX_SESSION_AUDIO_SIZE_MB} MB.`,
+			);
+			return;
+		}
+
+		const resolvedMime = resolveUploadAudioMime(file.type, file.name);
+		if (!isAllowedSessionAudioMime(resolvedMime)) {
+			onFeedback(
+				"error",
+				`Format berkas "${file.name}" tidak didukung (${resolvedMime}). Pilih berkas audio WebM, OGG/Opus, M4A, MP3, WAV, AAC, FLAC, atau 3GP.`,
 			);
 			return;
 		}
@@ -430,20 +516,147 @@ export function SessionVoiceRecorder({
 		}
 		onFeedback(
 			"success",
-			`File "${file.name}" siap diputar pada pratinjau lokal.`,
+			`File "${file.name}" siap diputar dan disimpan ke Cloudflare R2.`,
 		);
 	}
 
+	async function handleUploadToCloud() {
+		if (!selectedBlob || uploadPhase !== "idle") {
+			return;
+		}
+		onFeedback("clear");
+
+		const fileName =
+			selectedFileName.trim() ||
+			`rekaman-sesi-${sessionId}-${Date.now()}.${getAudioFileExtensionFromMime(selectedBlob.type || "audio/webm")}`;
+		const contentType = resolveUploadAudioMime(selectedBlob.type, fileName);
+		if (!isAllowedSessionAudioMime(contentType)) {
+			onFeedback(
+				"error",
+				`Tipe berkas audio "${contentType}" tidak didukung untuk unggahan Cloudflare R2.`,
+			);
+			return;
+		}
+
+		if (selectedBlob.size <= 0) {
+			onFeedback("error", "Berkas audio kosong dan tidak dapat diunggah.");
+			return;
+		}
+		if (selectedBlob.size > MAX_SESSION_AUDIO_SIZE_BYTES) {
+			onFeedback(
+				"error",
+				`Ukuran berkas melebihi batas maksimal ${MAX_SESSION_AUDIO_SIZE_MB} MB.`,
+			);
+			return;
+		}
+
+		const endpoint = `/api/sessions/${sessionId}/audio`;
+		setUploadProgress(0);
+		setUploadPhase("preparing");
+
+		try {
+			const signRes = await fetch(endpoint, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					fileName,
+					contentType,
+					sizeBytes: selectedBlob.size,
+				}),
+			});
+
+			const signPayload = (await signRes.json().catch(() => null)) as
+				| SessionAudioUploadRequestResult
+				| { error?: string }
+				| null;
+
+			if (!signRes.ok || !signPayload || !("putUrl" in signPayload)) {
+				const errMsg =
+					signPayload && "error" in signPayload && signPayload.error
+						? signPayload.error
+						: `Gagal menyiapkan tautan unggahan (HTTP ${signRes.status}).`;
+				throw new Error(errMsg);
+			}
+
+			setUploadPhase("uploading");
+			await uploadBlobToPresignedUrl(
+				signPayload.putUrl,
+				selectedBlob,
+				signPayload.contentType,
+				(percent) => setUploadProgress(percent),
+				(xhr) => {
+					xhrRef.current = xhr;
+				},
+			);
+
+			setUploadPhase("confirming");
+			const confirmRes = await fetch(endpoint, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					key: signPayload.key,
+					contentType: signPayload.contentType,
+					durationSec: selectedDurationSec,
+				}),
+			});
+
+			const confirmPayload = (await confirmRes.json().catch(() => null)) as
+				| SessionAudioAccess
+				| { error?: string }
+				| null;
+
+			if (
+				!confirmRes.ok ||
+				!confirmPayload ||
+				!("previewUrl" in confirmPayload)
+			) {
+				const errMsg =
+					confirmPayload && "error" in confirmPayload && confirmPayload.error
+						? confirmPayload.error
+						: `Gagal mengonfirmasi rekaman di server (HTTP ${confirmRes.status}).`;
+				throw new Error(errMsg);
+			}
+
+			clearSelection();
+			setUploadPhase("idle");
+			setUploadProgress(0);
+			await onUploaded();
+			onFeedback(
+				"success",
+				"Rekaman suara berhasil disimpan ke Cloudflare R2.",
+			);
+		} catch (error) {
+			setUploadPhase("idle");
+			setUploadProgress(0);
+			onFeedback(
+				"error",
+				getErrorMessage(
+					error,
+					"Gagal menyimpan rekaman ke Cloudflare R2. File lokal Anda masih aman — silakan coba lagi atau unduh cadangan lokal.",
+				),
+			);
+		}
+	}
+
 	const isLive = phase === "recording" || phase === "paused";
+	const isUploading = uploadPhase !== "idle";
 	const needsResetConfirm =
 		phase === "preview" && (selectedDurationSec ?? 0) > 10 && !confirmReset;
-	const selectedMime = selectedBlob?.type
-		? normalizeBaseAudioMime(selectedBlob.type)
+	const selectedMime = selectedBlob
+		? resolveUploadAudioMime(selectedBlob.type, selectedFileName)
 		: null;
+	const uploadStatusLabel =
+		uploadPhase === "preparing"
+			? "Menyiapkan tautan unggahan Cloudflare R2..."
+			: uploadPhase === "uploading"
+				? `Mengunggah ke Cloudflare R2 (${uploadProgress}%)...`
+				: uploadPhase === "confirming"
+					? "Memverifikasi dan menyimpan metadata rekaman..."
+					: "";
 
 	return (
 		<section
-			aria-label="Perekam dan Pratinjau Audio Mengajar"
+			aria-label="Perekam dan Pengunggah Audio Mengajar"
 			className="island-shell rounded-2xl p-6 space-y-5"
 		>
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -453,22 +666,21 @@ export function SessionVoiceRecorder({
 					</h2>
 					<p className="text-xs text-[var(--sea-ink-soft)] max-w-2xl">
 						Rekam langsung selama 30–60 menit dari perangkat atau pilih file
-						rekaman HP / voice note untuk diputar dan diunduh secara lokal.
+						rekaman HP / voice note lalu simpan ke Cloudflare R2.
 					</p>
 				</div>
 
 				<span className="inline-flex shrink-0 items-center self-start rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1 text-[11px] font-bold text-[var(--lagoon-deep)]">
-					Mode Pratinjau Lokal
+					Cloudflare R2
 				</span>
 			</div>
 
-			<div className="flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-3 text-xs text-sky-950">
-				<Info className="h-4 w-4 shrink-0 mt-0.5 text-sky-700" />
+			<div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-950">
+				<ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-700" />
 				<p className="leading-relaxed">
-					Saat ini rekaman disimpan sementara di browser Anda untuk uji coba UI
-					rekam, putar, dan unduh lokal. Penyimpanan permanen ke{" "}
-					<strong>Cloudflare R2</strong> akan disambungkan pada tahap
-					berikutnya.
+					Rekaman akan disimpan ke <strong>Cloudflare R2</strong> agar dapat
+					diputar atau diunduh kembali kapan saja. Selama pertemuan belum
+					disahkan, rekaman yang keliru masih dapat dihapus dan direkam ulang.
 				</p>
 			</div>
 
@@ -480,7 +692,7 @@ export function SessionVoiceRecorder({
 				<button
 					type="button"
 					role="tab"
-					disabled={isLive}
+					disabled={isLive || isUploading}
 					aria-selected={mode === "record"}
 					onClick={() => {
 						if (mode !== "record") {
@@ -501,7 +713,7 @@ export function SessionVoiceRecorder({
 				<button
 					type="button"
 					role="tab"
-					disabled={isLive}
+					disabled={isLive || isUploading}
 					aria-selected={mode === "upload"}
 					onClick={() => {
 						if (mode !== "upload") {
@@ -694,19 +906,21 @@ export function SessionVoiceRecorder({
 				<div className="space-y-4">
 					<button
 						type="button"
+						disabled={isUploading}
 						onDragOver={(e) => {
 							e.preventDefault();
-							setIsDragOver(true);
+							if (!isUploading) setIsDragOver(true);
 						}}
 						onDragLeave={() => setIsDragOver(false)}
 						onDrop={(e) => {
 							e.preventDefault();
 							setIsDragOver(false);
+							if (isUploading) return;
 							const file = e.dataTransfer.files?.[0] ?? null;
 							void handleSelectExternalFile(file);
 						}}
 						onClick={() => fileInputRef.current?.click()}
-						className={`flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center transition-colors cursor-pointer ${
+						className={`flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
 							isDragOver
 								? "border-[var(--lagoon-deep)] bg-[var(--lagoon)]/10"
 								: "border-[var(--line)] bg-[var(--chip-bg)] hover:bg-white/90"
@@ -717,14 +931,15 @@ export function SessionVoiceRecorder({
 							Seret berkas rekaman ke sini atau klik untuk memilih
 						</p>
 						<p className="text-xs text-[var(--sea-ink-soft)]">
-							Mendukung WebM, OGG/Opus, M4A, MP3, WAV, AAC, FLAC (maks.{" "}
-							{MAX_LOCAL_FILE_MB} MB)
+							Mendukung WebM, OGG/Opus, M4A, MP3, WAV, AAC, FLAC, 3GP (maks.{" "}
+							{MAX_SESSION_AUDIO_SIZE_MB} MB)
 						</p>
 					</button>
 					<input
 						ref={fileInputRef}
 						type="file"
-						accept="audio/*,.webm,.ogg,.opus,.m4a,.mp3,.wav,.aac,.mp4,.flac,.3gp"
+						disabled={isUploading}
+						accept="audio/*,.webm,.ogg,.opus,.m4a,.mp3,.wav,.aac,.mp4,.flac,.3gp,.3g2"
 						onChange={(e) => {
 							const file = e.target.files?.[0] ?? null;
 							void handleSelectExternalFile(file);
@@ -745,15 +960,47 @@ export function SessionVoiceRecorder({
 						badgeLabel="Pratinjau Lokal"
 					/>
 
+					{isUploading ? (
+						<output className="block rounded-2xl border border-[var(--chip-line)] bg-[var(--chip-bg)] p-4 space-y-2">
+							<div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--sea-ink)]">
+								<span className="inline-flex items-center gap-2">
+									<Loader2 className="h-4 w-4 animate-spin text-[var(--lagoon-deep)]" />
+									<span>{uploadStatusLabel}</span>
+								</span>
+								{uploadPhase === "uploading" ? (
+									<span className="font-mono font-bold text-[var(--lagoon-deep)]">
+										{uploadProgress}%
+									</span>
+								) : null}
+							</div>
+							<div className="h-2 w-full overflow-hidden rounded-full bg-white">
+								<div
+									style={{
+										width: `${uploadPhase === "preparing" ? 12 : uploadPhase === "confirming" ? 100 : Math.max(4, uploadProgress)}%`,
+									}}
+									className="h-full rounded-full bg-[var(--lagoon-deep)] transition-all duration-200"
+								/>
+							</div>
+						</output>
+					) : null}
+
 					<div className="flex flex-wrap items-center gap-2.5">
 						<button
 							type="button"
-							disabled
-							title="Penyimpanan Cloudflare R2 akan diintegrasikan pada tahap berikutnya."
-							className="inline-flex items-center gap-2 rounded-xl bg-[var(--palm)] px-5 py-2.5 text-sm font-semibold text-white opacity-55 cursor-not-allowed"
+							disabled={isUploading}
+							onClick={() => void handleUploadToCloud()}
+							className="inline-flex items-center gap-2 rounded-xl bg-[var(--palm)] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
 						>
-							<CloudUpload className="h-4 w-4 text-white" />
-							<span>Simpan ke Cloud (Tahap Berikutnya — Cloudflare R2)</span>
+							{isUploading ? (
+								<Loader2 className="h-4 w-4 animate-spin text-white" />
+							) : (
+								<CloudUpload className="h-4 w-4 text-white" />
+							)}
+							<span>
+								{isUploading
+									? "Menyimpan ke Cloudflare R2..."
+									: "Simpan ke Cloudflare R2"}
+							</span>
 						</button>
 
 						<button
@@ -768,8 +1015,9 @@ export function SessionVoiceRecorder({
 						{needsResetConfirm ? (
 							<button
 								type="button"
+								disabled={isUploading}
 								onClick={() => setConfirmReset(true)}
-								className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+								className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 cursor-pointer"
 							>
 								<RotateCcw className="h-3.5 w-3.5" />
 								<span>{mode === "record" ? "Rekam Ulang" : "Ganti File"}</span>
@@ -778,15 +1026,17 @@ export function SessionVoiceRecorder({
 							<div className="inline-flex items-center gap-1.5">
 								<button
 									type="button"
+									disabled={isUploading}
 									onClick={clearSelection}
-									className="rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer"
+									className="rounded-xl bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
 								>
 									Ya, Buang Pratinjau
 								</button>
 								<button
 									type="button"
+									disabled={isUploading}
 									onClick={() => setConfirmReset(false)}
-									className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-xs font-semibold text-[var(--sea-ink)] cursor-pointer"
+									className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-xs font-semibold text-[var(--sea-ink)] disabled:opacity-50 cursor-pointer"
 								>
 									Batal
 								</button>
@@ -794,8 +1044,9 @@ export function SessionVoiceRecorder({
 						) : (
 							<button
 								type="button"
+								disabled={isUploading}
 								onClick={clearSelection}
-								className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-white px-4 py-2.5 text-xs font-semibold text-[var(--sea-ink-soft)] hover:bg-[var(--link-bg-hover)] cursor-pointer"
+								className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-white px-4 py-2.5 text-xs font-semibold text-[var(--sea-ink-soft)] hover:bg-[var(--link-bg-hover)] disabled:opacity-50 cursor-pointer"
 							>
 								<RotateCcw className="h-3.5 w-3.5" />
 								<span>{mode === "record" ? "Rekam Ulang" : "Ganti File"}</span>
